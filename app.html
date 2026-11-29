@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070B12">
+<title>Stream tím</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070B12;--bar:#0A101A;--card:#0D1420;--line:#1A2433;--line2:#141D2A;--inp:#0A101A;--inpl:#243042;
+  --acc:#1EA7E6;--acc2:#38BDF8;--acc3:#7DD3FC;--ink:#04121C;--tx:#E6EDF5;--mu:#8B9AB0;--mu2:#A9B6C8;--dim:#6B7A8F;
+  --gold:#C9A227;--goldtx:#FDE68A;--red:#F87171;--green:#34D399;--orange:#F5A524;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;color:inherit}
+input,textarea,select{font-family:inherit}
+a{color:var(--acc2)}
+.mono{font-family:var(--mono)}
+.noscroll::-webkit-scrollbar{width:0;height:0}
+.shell{max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;position:relative}
+
+/* hlavička */
+.hdr{position:sticky;top:0;z-index:20;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line);background:rgba(10,16,26,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:36px;height:36px;display:block}
+.brand b{display:block;font-size:15px;font-weight:800;letter-spacing:.02em}
+.brand small{display:block;font-family:var(--mono);font-size:10px;color:var(--mu);letter-spacing:.14em}
+.pill{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px 0 6px;border-radius:999px;font-size:12px;font-weight:700;background:#111A27;border:1px solid #243042}
+.pill.adm{border-color:#1E4A6B}
+.fsbtn{width:38px;height:38px;border-radius:12px;border:1px solid #243042;background:#111A27;color:var(--mu2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.fsbtn.on{color:var(--acc2);border-color:#1E4A6B}
+.av{width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--ink);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.busybar{position:fixed;top:0;left:0;right:0;height:3px;z-index:60;overflow:hidden;display:none}
+.busy .busybar{display:block}
+.busybar::after{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,var(--acc2),transparent);animation:bb 1s linear infinite}
+@keyframes bb{from{left:-40%}to{left:100%}}
+
+/* obsah */
+main{padding:16px 16px calc(100px + env(safe-area-inset-bottom))}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;align-items:center;gap:10px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:24px;font-weight:800}
+h2{margin:10px 0 0;font-size:16px;font-weight:700}
+.muted{color:var(--mu)}.mu2{color:var(--mu2)}.dim{color:var(--dim)}
+.small{font-size:12px}.xs{font-size:11px}
+.lbl{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.pad{padding:14px}
+.empty{border:1px dashed #2A3647;border-radius:16px;padding:22px;text-align:center;color:var(--mu);font-size:13px;line-height:1.5}
+
+/* tlačidlá */
+.btn{height:44px;border-radius:12px;border:none;background:var(--acc);color:var(--ink);font-size:14px;font-weight:800;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn.ghost{background:transparent;border:1px solid #2D6A8F;color:var(--acc2);font-weight:700}
+.btn.sub{background:transparent;border:1px solid #3A4A60;color:var(--mu2);font-weight:700}
+.btn.gold{background:transparent;border:1px solid var(--gold);color:var(--goldtx);font-weight:700}
+.btn.goldf{background:var(--gold);color:#1A1608}
+.btn.ok{background:#0E2A20;border:1px solid #1D5A43;color:#6EE7B7;font-weight:700}
+.btn.danger{background:transparent;border:1px solid #7F1D1D;color:#FCA5A5;font-weight:700}
+.btn.sm{height:34px;padding:0 12px;border-radius:10px;font-size:13px}
+.btn.xs{height:30px;padding:0 10px;border-radius:9px;font-size:12px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.link{border:none;background:transparent;color:var(--acc2);font-size:13px;font-weight:700;padding:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg{display:grid;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{height:38px;border-radius:9px;border:none;font-size:13px;font-weight:700;background:transparent;color:var(--mu2)}
+.seg button.on{background:var(--acc);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chipbtn{height:34px;padding:0 12px;border-radius:999px;border:1px solid #243042;background:transparent;color:var(--mu2);font-size:13px;font-weight:700}
+.chipbtn.on{background:#12324A;border-color:var(--acc);color:var(--tx)}
+
+/* formuláre */
+.fld{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu)}
+.inp{height:46px;border-radius:12px;border:1px solid var(--inpl);background:var(--inp);color:var(--tx);padding:0 12px;font-size:15px;width:100%;min-width:0}
+.inp:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(30,167,230,.22)}
+textarea.inp{height:auto;padding:10px 12px;line-height:1.45;resize:vertical}
+input[type=date].inp,input[type=time].inp{font-family:var(--mono);font-size:14px;color-scheme:dark}
+.tg{display:flex;align-items:center;gap:12px;min-height:50px;border:none;border-bottom:1px solid var(--line2);background:transparent;text-align:left;padding:0;width:100%}
+.tg:last-child{border-bottom:none}
+.tg .t{flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.tg .t small{font-size:12px;color:var(--mu)}
+.track{width:44px;height:26px;border-radius:999px;background:#243042;position:relative;flex-shrink:0;transition:background .15s}
+.track::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#8B9AB0;transition:all .15s}
+.track.on{background:var(--acc)}.track.on::after{left:21px;background:#fff}
+
+/* login */
+.login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:28px;padding:32px 24px;background:radial-gradient(120% 60% at 50% 0%,#0F2236 0%,#070B12 60%);max-width:440px;margin:0 auto}
+.login .logo{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.login .logo img{width:76px;height:76px}
+.login .t1{font-size:26px;font-weight:800;letter-spacing:.02em}
+.login .t2{font-family:var(--mono);font-size:11px;color:var(--mu);letter-spacing:.18em;margin-top:4px}
+.codebox{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.codebox input{height:54px;text-align:center;border-radius:12px;border:1px solid var(--inpl);background:var(--inp);color:var(--tx);font-family:var(--mono);font-size:22px;font-weight:700;min-width:0;width:100%}
+.codebox input.f{border-color:var(--acc);background:#0F2236}
+.codebox input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(30,167,230,.25)}
+.err{background:#2A1114;border:1px solid #7F1D1D;color:#FCA5A5;border-radius:12px;padding:10px 12px;font-size:13px}
+
+/* rozpis */
+.dates{display:flex;gap:8px;overflow-x:auto;margin:-4px -16px -8px;padding:4px 16px 8px;scroll-snap-type:x proximity}
+.dt{flex-shrink:0;position:relative;overflow:hidden;width:64px;height:76px;padding:0 0 14px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--card);color:var(--mu2);border:1px solid transparent;scroll-snap-align:start}
+.dt.sel{background:linear-gradient(160deg,#134062,#0D1420 85%);color:var(--tx);border-color:#1E6A96;box-shadow:0 0 0 3px rgba(30,167,230,.12),0 6px 18px rgba(30,167,230,.15)}
+.dt .d{font-size:10px;font-weight:800;letter-spacing:.12em;opacity:.9}
+.dt .n{font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-.02em}
+.dt .band{position:absolute;left:0;right:0;bottom:0;height:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18);opacity:.45}
+.dt.sel .band{opacity:1}
+.dt .me{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--acc2)}
+.svc{border-radius:16px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line)}
+.svc.next{background:linear-gradient(135deg,#0F2A40,#0D1420 70%);border-color:#1E4A6B;box-shadow:0 0 0 3px rgba(30,167,230,.10)}
+.nextlbl{align-self:flex-start;font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--ink);background:var(--acc);border-radius:6px;padding:3px 7px;margin-bottom:3px}
+.bar{width:84px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.half{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.half .hh{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);background:#0B111B}
+.half .hh b{font-size:13px;font-weight:700;letter-spacing:.04em}
+.slots{display:flex;flex-direction:column;padding:2px 14px}
+.slot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;border-bottom:1px solid var(--line2)}
+.slot:last-child{border-bottom:none}
+.slot.seek{background:linear-gradient(90deg,rgba(201,162,39,.16),rgba(201,162,39,.04));margin:0 -14px;padding:8px 14px}
+.slot .nm{display:flex;flex-direction:column;gap:2px}
+.slot .nm b{font-size:14px;font-weight:600}
+.slot .nm .tag{font-family:var(--mono);font-size:10px;color:var(--mu);letter-spacing:.1em}
+.req{color:var(--red);margin-left:3px}
+.freed{font-size:11px;font-weight:600;color:var(--orange)}
+.trainb{font-size:11px;font-weight:600;color:#C4B5FD}
+.gph{display:block;width:100%;padding:0;margin:8px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0A101A}
+.gph img{display:block;width:100%;max-height:260px;object-fit:cover}
+.fbr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fbr button{height:58px;border-radius:12px;border:1px solid #243042;background:transparent;color:var(--mu2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.fbr button span{font-size:22px;line-height:1}.fbr button b{font-family:var(--mono);font-size:11px}
+.fbr button.on{background:#231A45;border-color:#8B5CF6;color:var(--tx)}
+.sbar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:40px}.sbar i{display:block;height:100%;border-radius:4px}
+.srow{display:flex;align-items:center;gap:10px;min-height:34px;width:100%;border:none;background:transparent;padding:0;color:inherit;text-align:left}
+.spl{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--line2)}.spl:last-child{border-bottom:none}.spl.off{opacity:.55}
+.seekb{align-self:flex-start;margin-top:3px;font-size:11px;font-weight:800;color:#1A1608;background:var(--gold);border-radius:6px;padding:3px 8px}
+.person{height:30px;padding:0 12px;border-radius:999px;background:#162232;border:1px solid #243042;color:var(--tx);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.person.me{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:700}
+button.person{cursor:pointer}
+.signup{height:34px;padding:0 12px;border-radius:10px;border:1px dashed #2D6A8F;background:transparent;color:var(--acc2);font-size:13px;font-weight:600;white-space:nowrap}
+.signup.reqm{border-color:var(--red);background:#2A1114;color:#FCA5A5}
+.free{font-size:12px;color:var(--dim)}
+.free.reqm{color:#FCA5A5}
+.warnchip{font-size:11px;font-weight:700;color:var(--orange);background:#2A1E08;border-radius:6px;padding:3px 7px}
+.take{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--gold);background:#2A2408;color:var(--goldtx);font-size:13px;font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mu)}
+.legend i{display:inline-block;width:14px;height:6px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.note{font-size:13px;color:#FDE68A;background:#1A1608;border:1px solid #3A3010;border-radius:10px;padding:8px 10px;line-height:1.4}
+
+/* nástenka */
+.seekcard{background:linear-gradient(135deg,#2E2508,#1A1608 70%);border:1px solid var(--gold);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 0 3px rgba(201,162,39,.12),0 8px 24px rgba(201,162,39,.12)}
+.seekcard .ic{width:28px;height:28px;border-radius:8px;background:var(--gold);color:#1A1608;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.seekitem{display:flex;align-items:center;gap:10px;background:rgba(7,11,18,.35);border-radius:12px;padding:10px 12px}
+.misscard{background:linear-gradient(135deg,#2A1114,#0D1420 80%);border:1px solid #7F1D1D;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.nextcard{text-align:left;border:1px solid #1E4A6B;border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,#0F2A40,#0D1420 70%);display:flex;align-items:center;gap:14px;width:100%}
+.dbox{width:52px;height:56px;border-radius:12px;background:var(--acc);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
+.dbox.alt{background:#0F2A40;border:1px solid #1E4A6B;color:var(--tx)}
+.dbox.alt .d{color:#8BC9EA}
+.dbox .d{font-size:9px;font-weight:800;letter-spacing:.12em}
+.dbox .n{font-family:var(--mono);font-size:15px;font-weight:700}
+.news{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line)}
+.news.pin{border-color:#2A3A50;background:linear-gradient(180deg,#101A28,#0D1420)}
+.ntype{font-size:10px;font-weight:800;letter-spacing:.1em;border-radius:6px;padding:3px 7px}
+.ntype.Stretnutie{background:#12324A;color:var(--acc3)}
+.ntype.Zmena{background:#1E1A33;color:#C4B5FD}
+.ntype.Info{background:#162232;color:var(--mu2)}
+.newdot{width:8px;height:8px;border-radius:50%;background:var(--acc2)}
+.nbody{font-size:13px;color:var(--mu2);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.nfoot{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--dim);padding-top:6px;border-top:1px solid var(--line2)}
+
+/* ja */
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.stat b{font-family:var(--mono);font-size:22px;font-weight:700}
+.stat span{font-size:11px;color:var(--mu)}
+.badge{font-size:10px;font-weight:800;letter-spacing:.08em;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.badge.conf{background:#0E2A20;color:#6EE7B7}.badge.unc{background:#1A2230;color:var(--mu2)}.badge.seek{background:#2A2408;color:var(--goldtx)}
+.abs{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.abs:last-child{border-bottom:none}
+.x{width:34px;height:34px;border-radius:10px;border:1px solid #3A4A60;background:transparent;color:var(--mu2);font-size:16px;flex-shrink:0}
+
+/* tím */
+.person-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+.person-card.off{opacity:.55}
+.pav{width:38px;height:38px;border-radius:50%;background:#13263A;color:#8BC9EA;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.role{font-size:11px;font-weight:700}
+.role.Admin{color:var(--acc2)}.role.Consultant{color:#C4B5FD}.role.User{color:var(--mu)}
+.ibtn{width:44px;height:44px;border-radius:12px;border:1px solid #243042;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:transparent}
+.logrow{padding:9px 0;border-bottom:1px solid var(--line2);font-size:12px;display:flex;flex-direction:column;gap:2px}
+.quota{display:flex;align-items:center;gap:12px}
+.quota b{font-family:var(--mono);font-size:22px}
+
+/* spodné menu */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;border-top:1px solid var(--line);background:rgba(10,16,26,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{width:100%;max-width:560px;height:68px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px 8px}
+nav.tabs button{background:transparent;border:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--dim);position:relative}
+nav.tabs button.on{color:var(--acc2)}
+nav.tabs button span{font-size:11px;font-weight:600}
+nav.tabs .dot{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--acc2);box-shadow:0 0 0 2px #0A101A}
+nav.tabs .dot.g{background:var(--gold)}
+
+/* toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(72px + env(safe-area-inset-top));width:calc(100% - 32px);max-width:528px;z-index:70;padding:12px 14px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:tin .2s ease}
+.toast.ok{background:#0E2A20;color:#6EE7B7;border:1px solid #1D5A43}
+.toast.warn{background:#2A1E08;color:#FCD34D;border:1px solid #5A4210}
+.toast.err{background:#2A1114;color:#FCA5A5;border:1px solid #7F1D1D}
+@keyframes tin{from{opacity:0;transform:translate(-50%,-8px)}}
+
+/* panel (bottom sheet) */
+.ov{position:fixed;inset:0;z-index:50;background:rgba(3,6,10,.7);display:flex;align-items:flex-end;justify-content:center;animation:fin .15s ease}
+@keyframes fin{from{opacity:0}}
+.sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#0B111B;border:1px solid var(--line);border-bottom:none;border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:sup .2s ease}
+@keyframes sup{from{transform:translateY(30px)}}
+.grab{width:40px;height:4px;border-radius:2px;background:#2A3647;margin:4px auto 10px}
+.sheet h3{margin:0;font-size:18px;font-weight:800}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:none;border-bottom:1px solid var(--line2);background:transparent;text-align:left;padding:6px 2px}
+.opt:last-child{border-bottom:none}
+.opt .t{flex:1;display:flex;flex-direction:column;gap:2px}
+.opt .t b{font-size:15px;font-weight:600}
+.opt .t small{font-size:12px;color:var(--mu)}
+.opt.cur{background:#0F2236;border-radius:10px;padding:6px 10px}
+.opt.bad .t b{color:var(--mu)}
+.check{display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 0}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+
+/* fáza 2 + 3 */
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px}
+.chipbtn{flex-shrink:0}
+.prio{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:6px;padding:2px 6px;flex-shrink:0}
+.p1{background:#1EA7E6;color:#04121C}.p2{background:#12324A;color:#7DD3FC}.p3{background:#162232;color:#A9B6C8}.p4{background:#121A26;color:#6B7A8F}
+.status{font-size:11px;font-weight:700;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.st-Prebieha{background:#0F2A40;color:#38BDF8}.st-Plánované{background:#1A2230;color:#A9B6C8}.st-Hotovo{background:#0E2A20;color:#34D399}
+.goal{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.goal.done{opacity:.72}
+.goal .gh{width:100%;background:transparent;border:none;text-align:left;padding:14px;display:flex;flex-direction:column;gap:10px}
+.gbar{flex:1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.gbar i{display:block;height:100%;background:var(--acc)}
+.task{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2)}
+.task:last-child{border-bottom:none}
+.cb{flex-shrink:0;width:24px;height:24px;border-radius:7px;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;background:transparent;border:1.5px solid #3A4A60;color:transparent;padding:0}
+.cb.on{background:var(--green);border-color:var(--green);color:var(--ink)}
+.idea{border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.idea.fb{background:linear-gradient(135deg,#2A1114,#0D1420 80%);border-color:#B42318;box-shadow:0 0 0 3px rgba(248,113,113,.08)}
+.tagc{font-size:11px;border-radius:6px;padding:2px 7px;background:#1E1A33;color:#C4B5FD}
+.tagc.fb{background:#F87171;color:#04121C;font-weight:800}
+.goalc{font-size:11px;border-radius:6px;padding:2px 7px;background:#0F2A40;color:#7DD3FC}
+.mx{display:grid;grid-template-columns:88px repeat(5,minmax(0,1fr));gap:4px;align-items:center}
+.cell{position:relative;height:34px;border-radius:9px;border:1px solid #243042;background:#0A101A;font-family:var(--mono);font-size:13px;font-weight:700;padding:0}
+.cell.l0{color:#5B6B80}.cell.l1{color:#F5A524;background:#1E1608;border-color:#4A3510}.cell.l2{color:#38BDF8;background:#0C2133;border-color:#1E4A6B}.cell.l3{color:#34D399;background:#0B2219;border-color:#1D5A43}
+.cell .mk{position:absolute;top:-6px;right:-3px;font-size:11px}
+.cell.no{opacity:.5;text-decoration:line-through}
+.pref{display:flex;gap:4px}
+.pref button{width:38px;height:34px;border-radius:9px;border:1px solid #243042;background:transparent;color:var(--mu);font-size:14px;font-weight:700}
+.pref button.on{background:#12324A;border-color:var(--acc);color:var(--tx)}
+.pref button.on.main{background:#2A2408;border-color:#C9A227;color:#FACC15}
+.pref button.on.no{background:#2A1114;border-color:#7F1D1D;color:#FCA5A5}
+.pref button.pend{border-color:#C9A227;border-style:dashed;color:#FDE68A}
+.reqcard{background:#1A1608;border:1px solid #5A4A10;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.spec{height:28px;padding:0 10px;border-radius:999px;background:#2A2408;border:1px solid #5A4A10;color:#FDE68A;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.gen{background:linear-gradient(135deg,#0F2236,#0D1420 60%);border:1px solid #1E4A6B;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.draftline{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2)}
+.sugg{font-size:11px;font-weight:600;color:#7DD3FC}
+.techrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.techrow:last-child{border-bottom:none}
+.guide{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.copyrow{display:flex;gap:8px}
+.copyrow .inp{flex:1;font-family:var(--mono);font-size:12px}
+nav.tabs .dot.r{background:var(--red)}
+.loading{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--mu);font-size:13px}
+.loading img{width:64px;height:64px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+</style>
+</head>
+<body>
+<div class="busybar"></div>
+<div id="app"></div>
+<script>
+'use strict';
+const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAU2ElEQVR42u2debBV1ZXGf/uKKKDMg4AoAUEUEcUScSRJi7ZTd1VHYwe1HWO6S8HWVFqt2LZlm8Gpu01n0LRjkJTGmNiadBIVNdFWH+DEICgSxAjI9Jjn4es/3nqdW/ftc+597077nHtW1a1XvMe9Z++1v7vW/tZae21HJv8vkroA/YGDgL7AQHv1t3/3ALrZqzMge6sDdgBbgS3ABmAt8Jm9VgBr7Odq59y2TNt/VlwjAi1nYBoEHAGMBkYBQ4E+QC8DWZcKPXKbAXOdAfFj4ANgLrDQgLnBObc3A2B6QXcAMAY4DjgBOAo4DDigzkPbDCwC5gNNwGxgrnNuSwbA5IPuUAPc6cCpwCFA98CHvQFYCrwKzADeds4tzQCYHND1BSYB5wAnAsMSPqXFwBvAr4AZzrk1GQDDA11n4CTgb4BzbS9Xztw2As22X2u2vdtas05b7bUX2GT/v7s9r6u9ehhp6WWvvkDvMq2vgCXAc8Avgdedc7syANYXeP0NcBcB4zuwn9tmAFtqe7D3gY+AT4H1BsTNzrmdZXwxDjDg9QSGAMOBI434HGrA7NKBfWMT8Djwa+fc6gyAtd/bXQxMtsVsjywF3gZm2s+FwKe1ZqDGxA82Fn6sfYHGGSjbI/OB6cB059wnGQCru2gjgMvN4h1S4ts2Wcjj98CLwBxaYnG7ApvbvkA/YKyRponA4e2w6kvMIj7mnFtMJhVdnIGSbpX0sUqTXZLekXS7pJMtBJO0OXeXdJqkb0l61+ZUiiyWdIukgzLkVCB2J+lrkhaUqPxlkn4i6ewkgi5GDwdKOtfmtqxEXbwv6auSumVIar/CnaQzJb1cgqL3Spoj6SZJhzeAbg6XdLOkeTb3Yrp5SdIkSS5DVmkKHiLpPyVtKQF8b0i6UlKvBtRTb7Nwb5agp82S7pN0cIawaIXuI+lCcx3F5E1Jl0nqkelNPUwXTSXobZ6kL0naJ0NcW5LxI0k7iyhwvqSrJXXPtNZGhz0l/X0JX+Dtkn4gaUCmtRbFfUHSrCJK+8wY7cBMYyV9me+QtKqITmdKmtjIiuos6XpJ64qEU56SdGwGrXbr9zhJTxcJ3zRLus5ikA2lnP6SHi4hnnV5tl8pS8+dJF0h6Y9FdP2gFXE0hFKOkvRKjDJ2S3qiEUIqNdT5KEk/M91GyUuSjky7IiZK+jBGCaskXdtwLqE2ut9P0lRJa2L0v1DSqWlVwAWSVhbZFJ+YQaXq63CypNkx67BC0vlpm/TVkjbEROsfzcICNWfK02JAuEHSlWmZ7BSLPUXFpG7JXG7dohC3SdoRszbXJPrkmaQbYya4RtKlGRTqvk5XWDgmCoTXJtnyRWU2PpZ0Zrb8wazVWZI+iVirrYmzhFZCtSOGaU3Ilj24NTspJkKxXdJVSZnIhZI2xSTDxzX4Quck9Q44e7Ighpicn4S87uqYQoJRmaXR162aZ3Sg4xtrXsonKyWdFqpix0haFDHwBZKOy4psdV3e1uRdSUcFOtZxMSD8ILhxW273tRjCMT6zfJrqCUfNCRiEEyQtjVjTP0jqF1I8aVpMqOX0DHyaGkPK3gs1B2vHIqJCNI/auee6D/IbkvZEMKeLM7erqZK2FalGmSNpTKBzuDTiy7NH0g31HtykiBTbXkk3ZZbP63bjQBiqJbwl4gDUeklfqNegBkuaG6HMhyV1yixfpNtVjDs+KsD57CvpsZgxD6zHgB6JGNDrwWxQ62v5tqljEioIB8QcfHqwpgZH0uSIUu+VWbhFU0s4XJVIdyzp+Ig47y5Jk2s1iGERKZtdiUnX1JdwlCqzrQlTiGnW3RHxwUNrccbgoRha3ikjHBWVJyXtH+B+cHrEeB+o6hkeSedFuJcPJQ3NCEfFZU+IhaHmBRdHhN7OqWYriDcjHvq3GeGomiy0RpyhzfuSiC/d65J6VuOB10co6PFGbXxTIcJRilwTaFXPExHjva7iHUkj8oJ/Sv1RvtoQjmIyI8Q2a3bE1tcubomkIZV80F0Rirk5y+3WRNYFnKq7JWLM36nUA46QtNzzgHdCLaxMKOEoJpMD1UkfC577moUeUez9uRKecRUt96Xly27gbudcc4MZvynAnbTcE1drOSJEhTjn1gL3AnsK/jTIsFN2N87PIto4NFTr1yKHrGohjwXeSvnViEPuI8qxgFcAhQfG9wD3NcpdZq1uF7gLqOf55f1C1ZFzbjPwH7Rc3pMvBwGXldMq908eVL8YWnS+BpZvh+ovT4R+1a2k30cw4sEdsYAX0HKRSuHe78fOue0NZPnuqdOeD88lhgRsBbcBD3j2gkNpuUKt3XdUzPSguckudc4yHLWXGxOgs64RjY/ekHRgeyzgacDRnt8/0gi3fZvluxsIZauxF5gXut6cc1sBH1k6BjilPa7nsYiOpUOyDEdd5OOkFHtIGmr7vkJ5qD1pN1+D6+9lhKNuMj1JrYolfT8iJHNwKS74LFouzcuX7cCTaT80HhDhyJddwDTn3J4EqfRnwA5PSOYvSznj+2zEQeTOWTFpXeS5pPVPlLS/lWUVyjOFOCq0gMOAEzyf+UxHL21OEOEIMdC7HvhW0m5GtzDdM54/nWBhmUgAngwUFj+uBWakOM53Z4BuF0DAt51zbyZUxTOAdR43fGLcojwZkfftnLndmsv9Sda7deX3ZUamey2glX37mgi9kCb3m2f57g44v/oIcEOS9e6c20HLDfVt3LD3Uhxr01oY/9oh6YQsw1FTeSQtl21b19Wdnpa/k3x7wPG0jfwvBD5MGeG4J6AMh8/yXWvVJWkQH3665HvaXCttBo73fMAsY2JpIhyhhjQeBqakrMxtvWGoUMa37m9bLWBPYIwn/9jknBPpqGS+K2DL9yhwXdpqLJ1ze4EmY/T5MgbolQ/AYbSUUOfLJuC9jHDUxO1ekyK3WyjvGZby5WDgc/kAHAMUttVYaT48O8NRXcs31apI0ioLgVUFv9sXGJ0PQF/p1QLn3MaMcFQVfNem2PK1uuF1EYZsLEDOGgr5Do7MywhH1dluQ5yricDSCEm5TkBvz/4PYEHCCcd+AVu+KQ0EvigsDQZ65Wg589uLtuVXf0yg5ZuSEMLRSODDsFRYntUbGJSj5dhlj4I/NgOrE2r5MsIRnqwyTOVLD2BAzkxhFw8D3kCCKpmzDAehB6RXezIiAzsZAAvLslYnAYDWFm5KAgjH1AZ0u/myEVhT8Lt9gMGtACyUtQmpxLjW9nydM8IRtOzwABDg4BwtRYJ4XHB2aJyyc7vXZOADS+eu8vypf87YSKGsyzIcFcntbiWTOEz17gR0J0FtIPIIR8h7vsztloapnjnA1zJhc6DguygjHIkmIoXStRNtixAUIgDt+qq7PSGjjHAkh4gUSrcc0NUDwJ2hnTMF7qBtp9aQwJcRjnjZTNv+gXtzERv50K5dOBs4N3DLlxGO9kuXHOEHmzsDV9MSuGzIkirr1/OopJNSBsB9crRtKBiajMXfraEhSqokHWJAvxR4LMGnFH1HO7bkIghHSJbxVDuzEmJhQbXBNwSYBnzefnUYMF3S2AQCsKtna+dytLTdLQTfgaFcB4X/sHzqz3BYK7Of0NIsNF+GAw/H9V0Odb/nAeD2HOD7FodyBcN+wMhGK6kyt/t4nuUrlHHAHQnrmnVAlAv2BQhDcXnd8KcKU1tSlWf5Jhb5r5OBMxMEQF/GbVMOf46uV0AWsHOjHBo3yzetBPBherlB0n4JAaDPqDXn8Fe+9CWc5txqhEPjHsJRipxkJC0J4rvzeFUOWO75Q79A9hdb65wWrDfhKMVDnBf6fc0Wy+3n+dOyHLDMY2X6BsKEt9r4qFOf4xAIRzE5mbZnekKTA4E+nrjgshzwKW0Txf1DmJS1pp1Th0e/ZeCrtuUbXCLhiJMR+IuKQ9v/Fbrgba0AXOlhwn09iK2X/K8niU2V69b+yTm3skaWb2IFrMugwAHow9Om1j3gCg8T7gYcGhAAl9TweU86516qwZ5vWhlut7BwpG/gADyUtlVXzcDyHC0n4FaGekGyc2458HSNHrcJuL9G4Dutgh/bKXAAjvL8bgWwNmen3z7y/IfRAU3gQRtwteV5YG7AhIN2FHuGJEd5frfYObcrF9M8ZnQoN2M65xbRUg1NlWOOv3XO7Q6YcERVmawJOATTLcKbzoU/V73M9YRiBtFSfRGK3A/8guqe3p8ZOOHwSbNFMkKVER6StLcQgB94zm362vbW+0LkKdUCic1/SeCEg4jOUyGf4x7jScN9BizKB+Ba4H3atk44nrAOOC8HLsHf+LpcWemc25QAwlEofwi154xlaI731JfOb21WlMu7aPgt/JeKHBgYCD+kpRJkdhUYcBIIBwUHfZ4l7AyIr4L7rdaLz/OR2UTb4tQxFFwuFwgIPzIQvlXlkvHQCEehvFAlb1ApGeZhwLvyt1H5AJxN2xZaBxBotYUx469UcE/YLQGEg4KD3vfaVQihykTaBqBX5RuOfAAuxX8twxlWGh8qCCtlCQdYyKDWJVUdlR8CrwccftkHmOT50zvOuU+i3nS95+6yTyWNIOxyn5GSmsq8o22NpNHlEA5JL9foPrn/kdQj8DU5QtIKz9inxL1pnKQNBW/YK+lyCP788GGSZpWxqLsl/V1H3a6kV2oEviZz86Gvx9WesW+QdEzcm7pGfIufDdUNF4x/RJkgfNxcR3stX63ANyt0b9TqfiX9KuLu6W7F3nyT543ry3FPdQBhR93xaklHttPyvVxDyzciIWswVtJGzxy+UVIXqog33waJaVo+vAxL+O+lEo6IG8GrZfmGJ0j/t0cYsSNLeXMnSc95PuAdSX0SpISOEpPVkiYERDiaJI1MkN77SZrjmccvS97eSLpE0h7PJv0CSNTlNR0lJq9I6hkA4Zgl6bCE6fwrEdiZ3J4PGSBpgUchv7W75ZKkkI4SkwesL2FGOErX9b6SXvDMZb6kfu39sG97PmiLpC9C4i4w7Agx2SvpztYvnO35MsIRr+dJhpFCub0jH3akbRwL5adJs4J57nh2B8Bwm+0nawW+2Ulzu3nW7ynPfNZKGtWhzlSSHoqwgqdAIq9y7Qgx2SVpaUY4iur2lAjr9+MOx5AlnRgRknkiCYHpGEs4U+HJzCRavrzA89MRmY/x5X74454P3iRpEiT2NvWRZWZMqkE4RiZYn2dK2uzLLFXiw0+KsIK/S1BnpkpnTBqecOTpsUsE891YkZ7WFpieFsESLyLBUgYxaWjCUaDDywwLhfJoe/PqcQ85VlKz5yHzEtgq1ueOZ9Zpzzcy4bo7WNL7Ecz36Eo/7J4IRX6XhEsFSrlSn+FoJyburEoDRUmLIpjOqSlQZq2IyaykWz7T1+cjuMHCqnlFSV+L8PevSuqdAqVWm5gkmnDk6am3pNc889sj6avVZjy/i1DuHaRAqkhMZqfB7ZqOvhMxx18X5s+r8fDjJa2KqPc6IyUKrjQxmZkGt2u6OTvC9a6UdFytBnFzhKLnJ50VV4GYzEqR5TskokpKkm6s5UB6SHo+YiBPVN0M19YSzi7T7abF8nWJKDaQpN/UvIOGxQZXRGxEbyElUgYxSQXhaO3xIulfPIWmkrSs4jG/dgzsSkk7PYPaKunCFIFweDst4ewkneEoscp5m2eeOyVdVu8qiB9GLMJySSenaBFKLeVqSovbtXmfFuHpJOn7FUu3lTHAvhYHjCIlo1K0GMWISWoIR153gwUx52Z6hzLQ0ZIWRwz0jbQw47w94ewItzsiRfMcEhOKWiTpiBDjQ80RA35e0qAUE5OmlIFvcESJVWuhwRmhDvyqCFLSGiXvQ7qIybv2ShPhOCgGfDsUcp8go+u32DlQnzwnaWDKQJgm8A2KAd8ua9viknA66t6YjfoL1js5k/CyHC/GrNt3E3MaUtJ+kn4QM5nX07RnSgH4DjeyGCX3qeXK1URNqqukB2MmNTdNccIEg+8UC5dFHc6/L7GpVQNhnCVcJulLGQzqtj4XWMIgSr6X5INn+XvCf4shJlutumb/DBI1LSz4ZkR6rbWZ0N2Jc7tFQHhrDAhlJ++GZPCoCdn4aZFOEN9MYvuVUvsGr4+Z/NtJbH6UIP2fLum9GP03V7WkPhAlnBeTtpOkdRZL7J5BpqL1m7cW+fJ/JOmcRlHImCK0vzVeOCGDT0U6WxTr7PVaUnqAV1IxAyT9V5F9YbP1G+6fQalD+v1X8yhx+737G1a/Rk7+wQ60xMlbks5P5ca48jrtJOlC6+kdJ5/ZnnyfTGnShBLcxB5Jv0jDIfgq6nGipGcizm7ny4yy26alUHk9zd02F1HeekkP2/HQXKY35SSNl/SI55YrXynVP0c1YM/kz6mhUtrhbjCln9jAujrZdLCxBH29lKU+S1fsAZKuk7SkRCD+XNI5oV/gV0FPca51JC0FeEskTVGZN4E2KhBHSPqRdWRVCZcNvi7pHyUNC75urf11lsMlfd3muKcEfWy0Q0OHZUiqjKt5KiZ36WN40yR9Ocm1h9Z/70Jrk7yyxLlvseYAJ2XIqXx44Uy13Ny5pR13fSyS9JikyZI+J6lL4EUCwyRdbF+gRSUw2lbZLOm/7a6OxISrXBJZH/AXwJXAebS9Ej5OVtNyu3oTMAuYD3xSr2vvbS6HAGOA44HxwHFA33Z8zGbgOeBB4GXnnJK0ni7JFhE4BrgY+GtgaDs/YjuwDvgImAPMAxYBy4FmYINzbnuFxro/0BPoBQwCRgJHAUcDw4HeQHvr7j4GngGmAXOcc7uTuI4uJe55KHAW8GVgAtDR2sK9wBpgpVnLlXmAXAusBzYCO4DdBmLseZ3s54EGtj4GrEHAAKCf/ewLdDR+uQ14A/g58Bvn3MdJX7vUMEUDYmdgHPBXwOnAWKCSRZUC9tjP1hd5gMrZq5J63Qm8BzxvrvZt59yutKxZqgBYAMZe5uZOtz3jKLNKSZC1wEJgBvAiMM85ty6N65RaABY2UQKOtE3+BNs7Hm7uMgTZZIB71wjSTOB959yetK9NQwDQl00ABpqFHGvgHGoWshfQrYx9Wtz+cosRn7XAEmCBgW4e8Jlzbn2jrUVDAjCqatgIw0BgMHCohUgGGXHoBXS3sE9XIx35stsAts2ISrMRmhXAJ8BSYJn9e7lzbkOmdfg/+GsCQ6EZZlYAAAAASUVORK5CYII=';
+const POS = [
+  { key: 'strih', name: 'Strih / Stream', short: 'Strih', tag: 'STREAM', req: true },
+  { key: 'hlavna', name: 'Hlavná', short: 'Hlavná', tag: 'CAM 1', req: true },
+  { key: 'bocna', name: 'Bočná', short: 'Bočná', tag: 'CAM 2', req: true },
+  { key: 'rameno', name: 'Rameno', short: 'Rameno', tag: 'CAM 3', req: false },
+  { key: 'pobehaj', name: 'Pobehaj', short: 'Pobehaj', tag: 'CAM 4', req: false, once: true }
+];
+const PK = {}; POS.forEach(p => PK[p.key] = p);
+const DAYS = ['NED', 'PON', 'UTO', 'STR', 'ŠTV', 'PIA', 'SOB'];
+const DAYN = ['Nedeľa', 'Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota'];
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MÁJ', 'JÚN', 'JÚL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEC'];
+const NOTIF = [
+  ['remind', 'Pripomienka pred službou', 'deň či dva pred nedeľou'],
+  ['confirm', 'Pripomenutie potvrdenia', 'ak ešte nemáš potvrdenú účasť'],
+  ['change', 'Zmena v mojich službách', 'keď ťa admin presunie alebo niekto zoberie službu'],
+  ['seek', 'Niekto hľadá náhradu', 'aby si mohol pomôcť'],
+  ['news', 'Oznamy z nástenky', 'keď admin pošle oznam aj e-mailom'],
+  ['publish', 'Zverejnený rozpis', 'keď admin zverejní rozpis s tvojimi službami']
+];
+const ROLE_SK = { Admin: 'Admin', User: 'User', Consultant: 'Consultant' };
+
+// ---------- úložisko ----------
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+};
+
+const S = {
+  token: ls.get('st_token'), boot: null, tab: ls.get('st_tab') || 'nastenka', date: null,
+  timView: 'ludia', f: {}, sheet: null, busy: false, toast: null, loadedAt: 0,
+  login: { step: 'email', email: ls.get('st_email') || '', err: '', code: '' },
+  seenNews: ls.get('st_seen') || '', mailLog: null
+};
+
+// ---------- pomocníci ----------
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dOf = (iso) => { const p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const dd = (iso) => { const d = dOf(iso); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+const ddy = (iso) => { const d = dOf(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear(); };
+const dds = (iso) => { const d = dOf(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '.'; };
+const dayA = (iso) => DAYS[dOf(iso).getDay()];
+const dayN = (iso) => DAYN[dOf(iso).getDay()];
+const daysTo = (iso) => Math.round((dOf(iso) - dOf(B().today)) / 864e5);
+const addD = (iso, n) => { const d = dOf(iso); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const B = () => S.boot;
+const ME = () => B().me;
+const isAdmin = () => ME().role === 'Admin';
+const isCons = () => ME().role === 'Consultant';
+const initial = (n) => (String(n || '?').trim()[0] || '?').toUpperCase();
+const svcOf = (date) => B().services.find(s => s.date === date);
+function keysOf(s) {
+  const out = [];
+  s.halves.forEach(h => POS.forEach(p => { if (p.once && h.h !== 1) return; const k = h.h + '|' + p.key; if (k in s.slots) out.push(k); }));
+  return out;
+}
+function svcStatus(s) {
+  const ks = keysOf(s), filled = ks.filter(k => s.slots[k]).length;
+  const reqMiss = s.halves.some(h => POS.some(p => p.req && !s.slots[h.h + '|' + p.key]));
+  return { total: ks.length, filled, reqMiss, color: filled === ks.length ? '#34D399' : reqMiss ? '#F87171' : '#C9A227' };
+}
+const absentOn = (name, date) => B().absences.some(a => a.name === name && a.from <= date && a.to >= date);
+function busyIn(name, s, half, ignore) {
+  const inHalf = (k) => PK[k.slice(2)].once ? half === 1 : +k[0] === half;
+  const a = keysOf(s).filter(k => s.slots[k] === name && (ignore || []).indexOf(k) < 0 && inHalf(k));
+  const t = Object.keys(s.train || {}).filter(k => s.train[k] === name && (ignore || []).indexOf('T' + k) < 0 && inHalf(k)).map(k => 'T' + k);
+  return a.concat(t);
+}
+function canServe(name, s, k, ignore) {
+  if (absentOn(name, s.date)) return 'nemôže';
+  const b = busyIn(name, s, +k[0], ignore);
+  if (b.length) { const t = b[0][0] === 'T', k0 = t ? b[0].slice(1) : b[0]; return (t ? 'zaúča sa na ' : 'už má ') + PK[k0.slice(2)].short + (PK[k0.slice(2)].once ? '' : ' (' + k0[0] + '.)'); }
+  return '';
+}
+const SVC_TYPES = ['Bohoslužba', 'Konferencia', 'Mládež'];
+function svcType(s) {
+  if (!s) return 'Bohoslužba';
+  const a = String(s.akcia || '').trim();
+  if (SVC_TYPES.indexOf(a) >= 0) return a;
+  return !a || DAYN.indexOf(a) >= 0 || /bohoslu/i.test(a) ? 'Bohoslužba' : 'Iné podujatie';
+}
+function svcAkcia(typ, s) { return typ === 'Iné podujatie' ? (fval('sAkcia', s && svcType(s) === 'Iné podujatie' ? s.akcia : '').trim() || 'Podujatie') : typ; }
+// ---------- limit služieb (N za M týždňov) ----------
+const LIM_PRESETS = [['0|0', 'bez limitu'], ['1|1', 'max raz za týždeň'], ['1|2', 'raz za 2 týždne'], ['1|3', 'raz za 3 týždne'], ['1|4', 'raz za mesiac (4 týž.)'], ['2|4', '2× za mesiac (4 týž.)'], ['3|4', '3× za mesiac (4 týž.)'], ['c', 'vlastné…']];
+function limTxt(n, w) { n = +n || 0; w = +w || 4; if (!n) return 'bez limitu'; return n === 1 ? (w === 1 ? 'max raz za týždeň' : 'max raz za ' + w + ' týždne') : 'max ' + n + '× za ' + w + ' týždňov'; }
+function parseLimC(t) { const m = String(t || '').match(/(\d+)\D+(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; }
+/** Výber limitu; hodnota v S.f[key] = "n|w". Vracia HTML. */
+function limPicker(key, n, w) {
+  const curV = n ? n + '|' + (w || 4) : '0|0', v = fval(key, curV), known = LIM_PRESETS.some(x => x[0] === v);
+  const sel = known ? v : 'c', parts = (sel === 'c' ? (fval(key + 'C', v === 'c' ? curV : v)) : v).split('|');
+  return '<label class="fld">Limit služieb<select class="inp" data-k="' + key + '" data-rerender="1">' + LIM_PRESETS.map(([k, l]) => '<option value="' + k + '"' + (sel === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+    (sel === 'c' ? '<div class="grid2"><label class="fld">Max služieb<select class="inp" data-k="' + key + 'N" data-rerender="1">' + [1, 2, 3, 4, 5, 6].map(x => '<option' + (+fval(key + 'N', +parts[0] || 1) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+      '<label class="fld">za koľko týždňov<select class="inp" data-k="' + key + 'W" data-rerender="1">' + [1, 2, 3, 4, 5, 6, 8, 10, 12].map(x => '<option' + (+fval(key + 'W', +parts[1] || 4) === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label></div>' : '') +
+    '<span class="xs dim" style="line-height:1.45;margin-top:-4px">' + esc(limTxt.apply(null, limVal(key, n, w))) + ' – počíta sa v ľubovoľných po sebe idúcich týždňoch, obe polovice v jeden deň = 1 služba.</span>';
+}
+function limVal(key, n, w) {
+  const curV = n ? n + '|' + (w || 4) : '0|0', v = fval(key, curV);
+  if (v === 'c' || !LIM_PRESETS.some(x => x[0] === v)) { const p = (v === 'c' ? curV : v).split('|'); return [+fval(key + 'N', +p[0] || 1), +fval(key + 'W', +p[1] || 4)]; }
+  return v.split('|').map(Number);
+}
+function descK(k) { const p = PK[k.slice(2)]; return p.name + (p.once ? '' : ' · ' + k[0] + '. polovica'); }
+function halfTime(s, h) { const x = s.halves.find(y => y.h === h); return x ? x.time : ''; }
+function myGroups(name) {
+  name = name || ME().name;
+  const out = [];
+  B().services.forEach(s => {
+    const by = {};
+    keysOf(s).forEach(k => { if (s.slots[k] === name) (by[k.slice(2)] = by[k.slice(2)] || []).push(k); });
+    POS.forEach(p => { if (by[p.key]) out.push({ s, pos: p.key, ks: by[p.key], keys: by[p.key].map(k => s.date + '|' + k) }); });
+    const tr = {};
+    Object.keys(s.train || {}).forEach(k => { if (s.train[k] === name) (tr[k.slice(2)] = tr[k.slice(2)] || []).push(k); });
+    POS.forEach(p => { if (tr[p.key]) out.push({ s, pos: p.key, ks: tr[p.key], keys: tr[p.key].map(k => s.date + '|' + k), train: true, main: tr[p.key].map(k => s.slots[k]).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') }); });
+  });
+  return out;
+}
+function partText(g) {
+  if (!g.s.halves.find(x => x.h === 2)) return 'celé podujatie · ' + halfTime(g.s, 1);
+  if (PK[g.pos].once) return '1. polovica · ' + halfTime(g.s, 1);
+  if (g.ks.length === 2) return '1. aj 2. polovica · ' + halfTime(g.s, 1);
+  return g.ks[0][0] + '. polovica · ' + halfTime(g.s, +g.ks[0][0]);
+}
+function seekAlerts() {
+  const me = ME().name, out = [];
+  B().services.forEach(s => {
+    const by = {};
+    keysOf(s).forEach(k => {
+      const st = s.st[k];
+      if (st && st.seek && s.slots[k] && s.slots[k] !== me) { const id = s.slots[k] + '|' + k.slice(2); (by[id] = by[id] || []).push(k); }
+    });
+    Object.keys(by).forEach(id => {
+      const ks = by[id], who = id.split('|')[0];
+      const block = isCons() ? 'cons' : ks.map(k => canServe(me, s, k, ks)).filter(Boolean)[0] || '';
+      out.push({ s, who, pos: ks[0].slice(2), ks, keys: ks.map(k => s.date + '|' + k), block });
+    });
+  });
+  return out;
+}
+const unseenNews = () => B().news.filter(n => n.at && n.at > S.seenNews && n.author !== ME().name).length;
+
+// ---------- okamžité zmeny (pred potvrdením serverom) ----------
+function L_set(keys, name) {
+  return (b) => keys.forEach(key => {
+    const [date, h, pos] = key.split('|'), s = b.services.find(x => x.date === date); if (!s) return;
+    const k = h + '|' + pos; s.slots[k] = name; delete s.st[k];
+  });
+}
+function L_st(keys, patch) {
+  return (b) => keys.forEach(key => {
+    const [date, h, pos] = key.split('|'), s = b.services.find(x => x.date === date); if (!s) return;
+    const k = h + '|' + pos, st = Object.assign({}, s.st[k]);
+    Object.keys(patch).forEach(p => { if (patch[p]) st[p] = 1; else delete st[p]; });
+    s.st[k] = st;
+  });
+}
+
+function L_abs(name, from, to, reason) {
+  return (b) => {
+    b.absences.push({ id: 'tmp', name, from, to, reason });
+    b.services.filter(s => s.date >= from && s.date <= to).forEach(s => { Object.keys(s.slots).forEach(k => { if (s.slots[k] === name) { s.slots[k] = ''; s.st[k] = { freed: name }; } }); Object.keys(s.train || {}).forEach(k => { if (s.train[k] === name) delete s.train[k]; }); });
+  };
+}
+function upsert(list, key, val, obj, front) {
+  Object.keys(obj).forEach(k => { if (obj[k] === undefined) delete obj[k]; });
+  const i = list.findIndex(x => x[key] === val);
+  if (i >= 0) Object.assign(list[i], obj); else if (front) list.unshift(obj); else list.push(obj);
+}
+const tmpId = () => 'tmp' + Date.now();
+
+// Signál pre obal na GitHube (tmschabada.github.io), že sa appka načítala.
+try { window.top.postMessage({ stream: 'ok' }, '*'); } catch (e) { /* nevadí */ }
+// Obal na GitHube vie push notifikácie: odpovie {stream:'wrap'} a pošle token zariadenia {stream:'push-token'}.
+const WRAP_ORIGIN = /^https:\/\/[a-z0-9-]+\.github\.io$/i;
+// Prihlásenie sa zálohuje aj v obale (vlastná doména) – iPhone vo vnorenej appke úložisko často zahadzuje.
+const WRAP_HOST = 'https://tmschabada.github.io';
+function tokToWrap(t) { try { if (window.top !== window) window.top.postMessage({ stream: 'tok', token: t || '' }, WRAP_HOST); } catch (e) { /* nevadí */ } }
+window.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (!WRAP_ORIGIN.test(e.origin) || typeof d !== 'object') return;
+  if (d.stream === 'wrap') { S.wrap = { push: !!d.push, perm: d.perm || 'default', ios: !!d.ios, standalone: !!d.standalone }; if (S.tab === 'ja') render(); }
+  if (d.stream === 'wrap' && !S.token && e.origin === WRAP_HOST && typeof d.token === 'string' && /^[a-f0-9]{64}$/.test(d.token)) {
+    S.token = d.token; ls.set('st_token', d.token); render(); load(false);
+  }
+  if (d.stream === 'push-token' && d.token && S.boot && S.token) {
+    S.wrap = Object.assign(S.wrap || {}, { perm: 'granted' });
+    S.pushBusy = false;
+    api('pushRegister', { token: d.token, device: d.device || '' }).then(r => { if (r && r.msg) toast(r.msg); if (S.boot && S.boot.me) S.boot.me.push = Math.max(1, S.boot.me.push || 0); render(); }).catch(err => toast(err.message, 'err'));
+  }
+  if (d.stream === 'push-denied') { S.pushBusy = false; S.wrap = Object.assign(S.wrap || {}, { perm: 'denied' }); render(); }
+});
+
+// ---------- server ----------
+// Na GitHube (bez google.script) appka volá server cez fetch – funguje aj na iPhone, kde vnorená Google stránka hlási 401.
+const API_URL = 'https://script.google.com/macros/s/AKfycbyWHnqwqWDqyBwbMVyAWOt3K0kVpdP71zzeTcA5pw53-QR_sIwCQ2BSxvL_ATRT0o83/exec';
+const HAS_GAS = !!(window.google && google.script && google.script.run);
+function api(action, payload) {
+  if (!HAS_GAS) {
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({ t: S.token, a: action, p: payload || {} }) })
+      .catch(() => { throw new Error('Spojenie zlyhalo. Skontroluj internet a skús znova.'); })
+      .then(r => r.text())
+      .then(t => { let o; try { o = JSON.parse(t); } catch (e) { throw new Error('Neplatná odpoveď servera.'); } if (!o.ok) throw new Error(o.error); return o.data; });
+  }
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(r => { let o; try { o = JSON.parse(r); } catch (e) { return reject(new Error('Neplatná odpoveď servera.')); } o.ok ? resolve(o.data) : reject(new Error(o.error)); })
+      .withFailureHandler(e => reject(new Error((e && e.message) || 'Spojenie zlyhalo. Skús to znova.')))
+      .api(S.token, action, payload || {});
+  });
+}
+// Požiadavky idú za sebou vo fronte. Zmena sa v appke ukáže hneď (opt.local),
+// server ju potvrdí na pozadí; pri chybe sa načítajú čerstvé dáta.
+let pending = 0, needSync = false, syncSeq = 0, chain = Promise.resolve();
+function setBoot(b) {
+  S.boot = b; S.loadedAt = Date.now();
+  if (!S.readySent && b && b.me) { S.readySent = true; try { window.top.postMessage({ stream: 'ready' }, '*'); } catch (e) { /* nevadí */ } tokToWrap(S.token); }
+  try { ls.set('st_boot', JSON.stringify(b)); } catch (e) { /* plné úložisko – nevadí */ }
+}
+function call(action, payload, opt) {
+  opt = opt || {};
+  if (opt.local && S.boot) { try { opt.local(S.boot); } catch (e) { /* nevadí */ } }
+  if (opt.closeSheet !== false) S.sheet = null;
+  pending++; syncSeq++; document.body.classList.add('busy'); render();
+  const run = async () => {
+    try {
+      const d = await api(action, payload);
+      if (d && d.boot) { if (pending === 1) setBoot(d.boot); else needSync = true; }
+      else needSync = true;
+      if (d && d.msg) toast(d.msg, d.warn ? 'warn' : 'ok');
+      return d || {};
+    } catch (e) {
+      if (e.message === 'AUTH') { forget(); toast('Prihlásenie vypršalo – prihlás sa znova.', 'warn'); }
+      else if (e.message === 'NEEDS_FORCE') throw e;
+      else { toast(e.message, 'err'); needSync = true; }
+      return null;
+    } finally {
+      pending--;
+      if (!pending) { document.body.classList.remove('busy'); if (needSync && S.token) { needSync = false; load(true); } }
+      render();
+    }
+  };
+  const p = chain.then(run, run);
+  chain = p.catch(() => {});
+  return p;
+}
+async function load(silent) {
+  const seq = syncSeq;
+  try {
+    const b = await api('bootstrap');
+    if (!pending && seq === syncSeq) setBoot(b);   // medzitým nová zmena → počkáme na ďalšie načítanie
+  } catch (e) {
+    if (e.message === 'AUTH') forget();
+    else if (!silent) toast(e.message, 'err');
+  }
+  render();
+}
+function forget() { tokToWrap(''); S.token = null; S.boot = null; ls.set('st_token', null); ls.set('st_boot', null); S.login.step = 'email'; S.sheet = null; }
+
+let toastT;
+function toast(text, kind) {
+  S.toast = { text, kind: kind || 'ok' };
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { S.toast = null; const t = document.querySelector('.toast'); if (t) t.remove(); }, kind === 'err' ? 5000 : 2800);
+  const old = document.querySelector('.toast'); if (old) old.remove();
+  document.body.insertAdjacentHTML('beforeend', vToast());
+}
+
+// ---------- ikony ----------
+const IC = {
+  news: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>',
+  cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  me: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  goal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+  team: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 20a7 7 0 0 0-3-5.7"/></svg>',
+  phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+  mail: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>',
+  chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B9AB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  pin: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg>',
+  clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  fsOn: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  fsOff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
+};
+
+// ================= RENDER =================
+function render() {
+  const app = document.getElementById('app');
+  const strip = document.querySelector('.dates'), sl = strip ? strip.scrollLeft : null;
+  const focus = document.activeElement && document.activeElement.id;
+  if (!S.token) app.innerHTML = vLogin();
+  else if (!S.boot) app.innerHTML = '<div class="loading"><img src="' + LOGO + '" alt=""><span>Načítavam…</span></div>';
+  else app.innerHTML = '<div class="shell">' + vHeader() + '<main>' + vTab() + '</main></div>' + vNav() + vSheet();
+  const strip2 = document.querySelector('.dates');
+  if (strip2) {
+    if (sl != null) strip2.scrollLeft = sl;
+    else { const sel = strip2.querySelector('.sel'); if (sel && sel.offsetLeft > strip2.clientWidth - 70) strip2.scrollLeft = sel.offsetLeft - 16; }
+  }
+  if (focus) { const el = document.getElementById(focus); if (el && el.focus) el.focus(); }
+  if (S.boot && S.tab === 'nastenka') { const latest = B().news.reduce((m, n) => n.at > m ? n.at : m, S.seenNews); if (latest !== S.seenNews) setTimeout(() => { S.seenNews = latest; ls.set('st_seen', latest); }, 1500); }
+}
+
+function vToast() { return S.toast ? '<div class="toast ' + S.toast.kind + '" role="status">' + esc(S.toast.text) + '</div>' : ''; }
+
+function vHeader() {
+  const me = ME();
+  return '<header class="hdr"><div class="brand"><img src="' + LOGO + '" alt="Centrum kresťanov Martin"><div><b>STREAM TÍM</b><small>CK MARTIN</small></div></div>' +
+    '<div class="row" style="gap:8px">' +
+    '<button class="pill' + (isAdmin() ? ' adm' : '') + '" data-a="tab" data-t="ja"><span class="av">' + esc(initial(me.name)) + '</span><span>' + esc(me.name) + ' · ' + esc(ROLE_SK[me.role]) + '</span></button></div></header>';
+}
+
+// ---------- celá obrazovka ----------
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOn = () => !!fsEl();
+function fsOk() {
+  const r = document.documentElement;
+  return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (r.requestFullscreen || r.webkitRequestFullscreen));
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { if (S.boot) render(); }));
+
+function vNav() {
+  const tabs = [['nastenka', 'Nástenka', IC.news], ['rozpis', 'Rozpis', IC.cal], ['ja', 'Ja', IC.me], ['ciele', 'Ciele', IC.goal], ['tim', 'Tím', IC.team]];
+  const reqs = isAdmin() && (B().requests || []).length, fbOpen = isAdmin() && (B().ideas || []).some(t => /^feedback$/i.test(t.tag) && !t.done);
+  const seek = seekAlerts().filter(a => !a.block).length, nw = unseenNews();
+  const unc = myGroups().some(g => !g.ks.every(k => g.s.st[k] && g.s.st[k].conf) && !g.ks.some(k => g.s.st[k] && g.s.st[k].seek) && daysTo(g.s.date) <= 7);
+  return '<nav class="tabs"><div class="in">' + tabs.map(([k, l, ic]) => {
+    let dot = '';
+    if (k === 'nastenka' && (seek || nw)) dot = '<i class="dot' + (seek ? ' g' : '') + '"></i>';
+    if (k === 'ja' && unc) dot = '<i class="dot g"></i>';
+    if (k === 'tim' && reqs) dot = '<i class="dot g"></i>';
+    if (k === 'ciele' && fbOpen) dot = '<i class="dot r"></i>';
+    return '<button class="' + (S.tab === k ? 'on' : '') + '" data-a="tab" data-t="' + k + '" aria-label="' + l + '">' + ic + '<span>' + l + '</span>' + dot + '</button>';
+  }).join('') + '</div></nav>';
+}
+
+function vTab() {
+  if (S.tab === 'rozpis') return vRozpis();
+  if (S.tab === 'ja') return vJa();
+  if (S.tab === 'tim') return vTim();
+  if (S.tab === 'ciele') return vCiele();
+  return vNews();
+}
+
+// ---------- LOGIN ----------
+function vLogin() {
+  const L = S.login;
+  let card;
+  if (L.step === 'email') {
+    card = '<div class="stack" style="gap:4px"><h1 style="font-size:20px">Prihlásenie</h1><p class="small mu2" style="margin:0;line-height:1.45">Zadaj e-mail, ktorý má admin v tíme. Pošleme ti 6-miestny kód.</p></div>' +
+      '<label class="fld">E-mail<input id="lemail" class="inp" type="email" inputmode="email" autocomplete="email" autocapitalize="none" value="' + esc(L.email) + '" data-enter="sendCode"></label>' +
+      (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
+      '<button class="btn full" data-a="sendCode" style="height:50px;border-radius:14px;font-size:15px">Poslať kód</button>';
+  } else {
+    const c = (L.code || '').split('');
+    card = '<div class="stack" style="gap:4px"><h1 style="font-size:20px">Prihlásenie</h1><p class="small mu2" style="margin:0;line-height:1.45">Ak je <b>' + esc(L.email) + '</b> v tíme, poslali sme naň 6-miestny kód. Pozri aj spam.</p></div>' +
+      '<div class="fld"><span>Kód z e-mailu</span><div class="codebox">' +
+      [0, 1, 2, 3, 4, 5].map(i => '<input id="c' + i + '" inputmode="numeric" autocomplete="' + (i === 0 ? 'one-time-code' : 'off') + '" maxlength="6" aria-label="Číslica ' + (i + 1) + '" value="' + esc(c[i] || '') + '" class="' + (c[i] ? 'f' : '') + '" data-ci="' + i + '">').join('') +
+      '</div></div>' +
+      (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
+      '<button class="btn full" data-a="verify" style="height:50px;border-radius:14px;font-size:15px">Prihlásiť sa</button>' +
+      '<div class="between small muted" style="flex-wrap:wrap;row-gap:8px"><span>Zostaneš prihlásený na tomto zariadení</span><span class="row" style="gap:14px;white-space:nowrap"><button class="link small" data-a="loginBack">Iný e-mail</button><button class="link small" data-a="sendCode">Poslať znova</button></span></div>';
+  }
+  return '<div class="login"><div class="logo"><img src="' + LOGO + '" alt="Centrum kresťanov Martin"><div><div class="t1">STREAM TÍM</div><div class="t2">CENTRUM KRESŤANOV MARTIN</div></div></div>' +
+    '<div class="card stack" style="border-radius:20px;padding:22px;gap:16px">' + card + '</div>' +
+    '<p class="small dim" style="margin:0;text-align:center;line-height:1.5">Prístup majú len členovia tímu.<br>Nemáš prístup? Napíš adminovi.</p></div>';
+}
+
+// ---------- NÁSTENKA ----------
+function vNews() {
+  const me = ME().name, h = [];
+  h.push('<div class="between"><h1>Nástenka</h1>' + (isAdmin() ? '<button class="btn ghost sm" data-a="newsEdit">+ Nový oznam</button>' : '') + '</div>');
+  h.push(vNewsExtra('top'));
+
+  const alerts = seekAlerts();
+  if (alerts.length) {
+    h.push('<div class="seekcard"><div class="row" style="gap:8px"><span class="ic">↻</span><span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FDE68A">HĽADÁ SA NÁHRADA</span><span class="mono" style="margin-left:auto;font-size:12px;font-weight:700;color:#FDE68A">' + alerts.length + '</span></div>' +
+      alerts.map(a => '<div class="seekitem"><div class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:15px;font-weight:700;color:#FFF7D6">' + esc(PK[a.pos].name) + ' · ' + dayA(a.s.date).toLowerCase() + ' ' + dd(a.s.date) + '</span>' +
+        '<span class="small" style="color:#E8D9A0">' + esc(a.who) + ' nemôže · ' + esc(partText({ s: a.s, pos: a.pos, ks: a.ks }).split(' · ')[0]) + (a.block && a.block !== 'cons' ? ' · ty ' + esc(a.block) : '') + '</span></div>' +
+        (a.block ? '' : '<button class="btn goldf sm" style="height:40px;font-size:14px" data-a="take" data-keys="' + esc(a.keys.join(',')) + '" data-who="' + esc(a.who) + '">Zoberiem</button>') + '</div>').join('') + '</div>');
+  }
+
+  h.push(vTodayCheck());
+  h.push(vFeedback());
+
+  if (isAdmin()) {
+    const miss = B().services.filter(s => daysTo(s.date) <= 14 && svcStatus(s).reqMiss).slice(0, 3);
+    if (miss.length) h.push('<div class="misscard"><span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FCA5A5">CHÝBA POVINNÉ OBSADENIE</span>' +
+      miss.map(s => {
+        const m = []; s.halves.forEach(x => POS.forEach(p => { if (p.req && !s.slots[x.h + '|' + p.key]) m.push(p.short + ' ' + x.h + '.'); }));
+        return '<button class="between" data-a="goDate" data-d="' + s.date + '" style="border:none;background:rgba(7,11,18,.35);border-radius:12px;padding:10px 12px;text-align:left;width:100%"><span class="stack" style="gap:2px"><b style="font-size:14px">' + dayN(s.date) + ' ' + dds(s.date) + '</b><span class="small" style="color:#FCA5A5">' + esc(m.join(', ')) + '</span></span>' + IC.chev + '</button>';
+      }).join('') + '</div>');
+  }
+
+  const g = myGroups()[0];
+  if (g) {
+    const conf = g.ks.every(k => g.s.st[k] && g.s.st[k].conf), seek = g.ks.some(k => g.s.st[k] && g.s.st[k].seek);
+    h.push('<button class="nextcard" data-a="tab" data-t="ja"><div class="dbox"><span class="d">' + dayA(g.s.date) + '</span><span class="n">' + dd(g.s.date) + '</span></div>' +
+      '<div class="stack" style="gap:3px;flex:1;min-width:0"><span style="font-size:10px;font-weight:700;letter-spacing:.14em;color:#38BDF8">TVOJA NAJBLIŽŠIA SLUŽBA</span><span style="font-size:16px;font-weight:700">' + esc(PK[g.pos].name) + '</span><span class="small mu2">' + esc(partText(g)) + '</span></div>' +
+      (g.train ? '<span class="badge" style="background:#231A45;color:#C4B5FD">ZAÚČANIE</span>' : seek ? '<span class="badge seek">HĽADÁ SA</span>' : conf ? '<span class="badge conf">✓</span>' : '<span class="badge unc">NEPOTVRDENÉ</span>') + '</button>');
+  } else if (!isCons()) {
+    h.push('<button class="nextcard" data-a="tab" data-t="rozpis" style="border-style:dashed;background:var(--card)"><div class="stack" style="gap:3px;flex:1"><span style="font-size:10px;font-weight:700;letter-spacing:.14em;color:#38BDF8">TVOJA NAJBLIŽŠIA SLUŽBA</span><span style="font-size:14px;color:var(--mu2)">Zatiaľ žiadna – zapíš sa v Rozpise</span></div>' + IC.chev + '</button>');
+  }
+
+  h.push(vNewsExtra('bottom'));
+  const news = B().news;
+  if (!news.length) h.push('<div class="empty">Zatiaľ žiadne oznamy.' + (isAdmin() ? '<br>Pridaj prvý cez „+ Nový oznam“.' : '') + '</div>');
+  news.forEach(n => {
+    const isNew = n.at && n.at > S.seenNews && n.author !== me;
+    const at = n.at ? new Date(n.at) : null;
+    h.push('<article class="news' + (n.pinned ? ' pin' : '') + '"><div class="row" style="gap:8px"><span class="ntype ' + esc(n.type) + '">' + esc(n.type.toUpperCase()) + '</span>' +
+      (n.pinned ? '<span class="row xs" style="gap:4px;font-weight:700;color:#A9B6C8">' + IC.pin + 'Pripnuté</span>' : '') +
+      (isNew ? '<span class="newdot" style="margin-left:auto" aria-label="nové"></span>' : '') +
+      (isAdmin() ? '<button class="link" style="margin-left:' + (isNew ? '8px' : 'auto') + ';color:var(--mu)" data-a="newsEdit" data-id="' + esc(n.id) + '" aria-label="Upraviť">' + IC.edit + '</button>' : '') + '</div>' +
+      '<div style="font-size:16px;font-weight:700;line-height:1.3">' + esc(n.title) + '</div>' +
+      (n.when ? '<div class="row mono" style="gap:8px;font-size:12px;color:#7DD3FC">' + IC.clock + esc(n.when) + '</div>' : '') +
+      (n.text ? '<div class="nbody">' + linkify(esc(n.text)) + '</div>' : '') +
+      '<div class="nfoot"><span>' + esc(n.author) + '</span><span class="mono">' + (at ? at.getDate() + '. ' + (at.getMonth() + 1) + '.' : '') + '</span></div></article>');
+  });
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+function linkify(s) { return s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+
+// ---------- ROZPIS ----------
+function vRozpis() {
+  const svcs = B().services, h = [];
+  if (!svcs.length) return '<div class="stack"><h1>Rozpis</h1><div class="empty">V rozpise nie sú žiadne budúce podujatia.' + (isAdmin() ? '<br><br><button class="btn ghost sm" data-a="svcAdd">+ Pridať podujatie</button>' : '') + '</div></div>';
+  if (!S.date || !svcOf(S.date)) S.date = svcs[0].date;
+  const s = svcOf(S.date), me = ME().name;
+  const m1 = dOf(svcs[0].date), m2 = dOf(svcs[Math.min(svcs.length - 1, 5)].date);
+  const range = m1.getMonth() === m2.getMonth() ? MON[m1.getMonth()] + ' ' + m1.getFullYear() : MON[m1.getMonth()] + ' – ' + MON[m2.getMonth()] + ' ' + m2.getFullYear();
+  h.push('<div class="between" style="align-items:baseline"><h1>Rozpis</h1><span class="mono xs muted">' + range + '</span></div>');
+  h.push('<div class="dates noscroll" role="tablist">' + svcs.map(x => {
+    const st = svcStatus(x), mine = keysOf(x).some(k => x.slots[k] === me) || Object.keys(x.train || {}).some(k => x.train[k] === me);
+    return '<button class="dt' + (x.date === S.date ? ' sel' : '') + '" data-a="pickDate" data-d="' + x.date + '" role="tab" aria-selected="' + (x.date === S.date) + '" aria-label="' + dayN(x.date) + ' ' + dds(x.date) + ', obsadené ' + st.filled + ' z ' + st.total + '">' +
+      (mine ? '<i class="me"></i>' : '') + '<span class="d">' + dayA(x.date) + '</span><span class="n">' + dd(x.date) + '</span><span class="band" style="background:' + st.color + '"></span></button>';
+  }).join('') + '</div>');
+
+  const st = svcStatus(s), first = svcs[0].date === s.date;
+  const t1 = halfTime(s, 1) || halfTime(s, 2), t2 = halfTime(s, 2);
+  h.push('<div class="svc' + (first ? ' next' : '') + '"><div class="stack" style="gap:3px;min-width:0">' +
+    (first ? '<span class="nextlbl">NAJBLIŽŠIA BOHOSLUŽBA</span>' : '') +
+    '<div style="font-size:16px;font-weight:700">' + esc(s.akcia && s.akcia !== dayN(s.date) ? s.akcia + ' · ' + dayN(s.date).toLowerCase() : dayN(s.date)) + ' · ' + dds(s.date) + '</div>' +
+    '<div class="mono small muted">' + esc(t1) + (t2 && t2 !== t1 ? ' · ' + esc(t2) : '') + '</div></div>' +
+    '<div class="stack" style="align-items:flex-end;gap:6px"><div class="mono" style="font-size:18px;font-weight:700">' + st.filled + '<span style="color:#5B6B80">/' + st.total + '</span></div><div class="bar"><i style="width:' + Math.round(st.filled / st.total * 100) + '%;background:' + st.color + '"></i></div></div></div>');
+  if (s.note) h.push('<div class="note">📌 ' + esc(s.note) + '</div>');
+  if ((B().cfg || {}).openUntil && s.date > B().cfg.openUntil) h.push('<div class="note" style="background:#0F2A40;border-color:#1E4A6B;color:#BAE6FD">🔒 ' + (isAdmin() ? 'Mimo otvoreného zápisu – členovia sa sem zatiaľ zapísať nemôžu (otvorí sa ' + dds(openFromC(s.date)) + ').' : 'Zápis na túto bohoslužbu sa otvorí ' + dayN(openFromC(s.date)).toLowerCase() + ' ' + dds(openFromC(s.date))) + '</div>');
+
+  if (isAdmin() && B().skills) s.halves.forEach(x => {
+    const cams = ['hlavna', 'bocna', 'rameno', 'pobehaj'].filter(k => !(PK[k].once && x.h !== 1)).map(k => s.slots[x.h + '|' + k]).filter(Boolean);
+    const lvl = (n, k) => (B().skills[n] && B().skills[n][k] ? B().skills[n][k].lvl : 2);
+    const learn = ['hlavna', 'bocna', 'rameno', 'pobehaj'].filter(k => !(PK[k].once && x.h !== 1) && s.slots[x.h + '|' + k] && lvl(s.slots[x.h + '|' + k], k) <= 1).map(k => s.slots[x.h + '|' + k]);
+    const indep = cams.length - learn.length;
+    if (learn.length && indep < 2) h.push('<div class="note" style="background:#2A1F0A;border-color:#5A3A1A;color:#FDE68A">⚠ ' + (s.halves.length === 1 ? '' : x.h + '. polovica: ') + 'pri kamerách ' + (indep === 1 ? 'je len 1 samostatný kameraman' : indep === 0 ? 'nie je nikto samostatný' : 'sú len ' + indep + ' samostatní') + ' – ' + esc(learn.join(', ')) + ' sa ešte učí. Zváž zaúčanie alebo výmenu.</div>');
+  });
+  s.halves.forEach(x => {
+    const rows = POS.filter(p => !(p.once && x.h !== 1)).filter(p => (x.h + '|' + p.key) in s.slots);
+    h.push('<section class="half"><div class="hh"><b>' + (s.halves.length === 1 ? 'CELÉ PODUJATIE' : x.h + '. POLOVICA') + '</b><span class="mono small muted">' + esc(x.time) + '</span></div><div class="slots">' +
+      rows.map(p => vSlot(s, x.h + '|' + p.key)).join('') + '</div></section>');
+  });
+
+  h.push('<div class="legend"><span><i style="background:#34D399"></i>plne obsadené</span><span><i style="background:#C9A227"></i>povinné OK</span><span><i style="background:#F87171"></i>chýba povinná</span></div>');
+  h.push('<div class="legend"><span><span class="req">*</span> povinná pozícia</span><span><i style="width:8px;height:8px;background:#1EA7E6"></i>ty</span><span><i style="width:6px;height:6px;border-radius:50%;background:#38BDF8"></i>máš službu</span></div>');
+  if (isAdmin()) h.push('<div class="grid2"><button class="btn ghost sm" data-a="svcEdit">Upraviť podujatie</button><button class="btn ghost sm" data-a="svcAdd">+ Pridať podujatie</button></div>');
+  if (isAdmin()) h.push(vGenerator());
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+
+function vSlot(s, k) {
+  const p = PK[k.slice(2)], person = s.slots[k], st = s.st[k] || {}, me = ME().name, key = s.date + '|' + k;
+  const seeking = !!(person && st.seek);
+  let left = '<div class="nm"><b>' + p.name + (p.req ? '<span class="req">*</span>' : '') + '</b><span class="tag">' + p.tag + '</span>' +
+    (!person && st.freed ? '<span class="freed">Uvoľnené · ' + esc(st.freed) + ' nemôže</span>' : '') +
+    (seeking ? '<span class="seekb">↻ hľadá náhradu</span>' : '') +
+    (!person && draftFor(key) ? '<span class="sugg">návrh: ' + esc(draftFor(key).name) + '</span>' : '') +
+    ((s.train || {})[k] ? '<span class="trainb">🎓 ' + esc(s.train[k]) + (s.train[k] === me ? ' (ty)' : '') + ' · zaúča sa</span>' : '') + '</div>';
+  let right;
+  if (!person) {
+    const block = isCons() ? 'cons' : canServe(me, s, k);
+    if (isAdmin()) right = '<button class="signup' + (p.req ? ' reqm' : '') + '" data-a="pick" data-key="' + key + '">+ Obsadiť</button>';
+    else if (!block && !openOk(s.date)) right = '<span class="free">od ' + dds(openFromC(s.date)) + '</span>';
+    else if (!block) right = '<button class="signup' + (p.req ? ' reqm' : '') + '" data-a="sign" data-key="' + key + '">+ Zapísať sa</button>';
+    else right = '<span class="free' + (p.req ? ' reqm' : '') + '">voľné</span>';
+  } else {
+    const parts = [];
+    if (absentOn(person, s.date)) parts.push('<span class="warnchip">Nemôže</span>');
+    if (seeking && person !== me && !isCons()) {
+      const ks = keysOf(s).filter(x => s.slots[x] === person && x.slice(2) === k.slice(2) && s.st[x] && s.st[x].seek);
+      if (!ks.map(x => canServe(me, s, x, ks)).filter(Boolean).length) parts.push('<button class="take" data-a="take" data-keys="' + esc(ks.map(x => s.date + '|' + x).join(',')) + '" data-who="' + esc(person) + '">Zoberiem</button>');
+    }
+    const chip = esc(person) + (st.conf ? '<span aria-label="potvrdené">✓</span>' : '');
+    parts.push(isAdmin() ? '<button class="person' + (person === me ? ' me' : '') + '" data-a="pick" data-key="' + key + '">' + chip + '</button>'
+      : '<span class="person' + (person === me ? ' me' : '') + '">' + chip + '</span>');
+    right = '<div class="row" style="gap:8px">' + parts.join('') + '</div>';
+  }
+  return '<div class="slot' + (seeking ? ' seek' : '') + '">' + left + right + '</div>';
+}
+
+// ---------- JA ----------
+function vJa() {
+  const me = ME(), h = [], groups = myGroups(), cfg = B().cfg || {};
+  const upcoming = new Set(groups.map(g => g.s.date)).size;
+  h.push('<div class="stack" style="gap:2px"><h1>Ja</h1><span class="small muted">' + esc(me.name) + ' · ' + esc(me.email) + ' · <span class="role ' + me.role + '">' + ROLE_SK[me.role] + '</span></span></div>');
+  h.push('<div class="grid3"><div class="stat"><b>' + upcoming + '</b><span>nadchádzajúce</span></div><div class="stat"><b>' + B().stats.total + '</b><span>služieb spolu</span></div>' + (function () { const sk = mySk(), sp = sk ? POS.filter(p => sk[p.key].pref === 'main') : []; return isCons() || !sk ? '<div class="stat"><b>' + B().stats.year + '</b><span>odslúžené ' + B().today.slice(0, 4) + '</span></div></div>' : '<div class="stat"><b style="color:#FACC15">★' + sp.length + '</b><span>špecializácie</span></div></div>' + (sp.length ? '<div class="chips">' + sp.map(p => '<span class="spec">★ ' + p.name + '</span>').join('') + '</div>' : ''); })());
+
+  h.push('<h2>Moje služby</h2>');
+  if (isCons()) h.push('<div class="empty">Ako konzultant nie si v rozpise – nebudú ti chodiť pripomienky pred službou.</div>');
+  else if (!groups.length) h.push('<div class="empty">Zatiaľ nemáš žiadne služby.<br><br><button class="btn ghost sm" data-a="tab" data-t="rozpis">Zapísať sa v Rozpise</button></div>');
+  groups.forEach(g => {
+    if (g.train) {
+      h.push('<div class="card pad stack" style="gap:10px;border-color:#3B2F6B"><div class="row" style="gap:14px"><div class="dbox alt"><span class="d">' + dayA(g.s.date) + '</span><span class="n">' + dd(g.s.date) + '</span></div>' +
+        '<div class="stack" style="gap:3px;flex:1;min-width:0"><span style="font-size:15px;font-weight:700">' + esc(PK[g.pos].name) + '</span><span class="small muted">' + esc(partText(g)) + '</span></div><span class="badge" style="background:#231A45;color:#C4B5FD">ZAÚČANIE</span></div>' +
+        '<span class="small mu2" style="line-height:1.45">🎓 ' + (g.main ? 'Zaúča ťa <b style="color:#E6EDF5">' + esc(g.main) + '</b>.' : 'Hlavný na pozícii ešte nie je určený.') + ' Ak nemôžeš, zapíš si Nemôžem – zo zaúčania ťa vyradíme.</span>' +
+        '<button class="link xs" style="align-self:flex-start" data-a="guideGo" data-v="' + g.pos + '">Návod k pozícii →</button></div>');
+      return;
+    }
+    const conf = g.ks.every(k => g.s.st[k] && g.s.st[k].conf), seek = g.ks.some(k => g.s.st[k] && g.s.st[k].seek);
+    const canLeave = daysTo(g.s.date) >= (cfg.leaveDays || 7);
+    h.push('<div class="card pad stack" style="gap:12px"><div class="row" style="gap:14px"><div class="dbox alt"><span class="d">' + dayA(g.s.date) + '</span><span class="n">' + dd(g.s.date) + '</span></div>' +
+      '<div class="stack" style="gap:3px;flex:1;min-width:0"><span style="font-size:15px;font-weight:700">' + esc(PK[g.pos].name) + '</span><span class="small muted">' + esc(partText(g)) + '</span></div>' +
+      (seek ? '<span class="badge seek">HĽADÁ SA</span>' : conf ? '<span class="badge conf">POTVRDENÉ</span>' : '<span class="badge unc">NEPOTVRDENÉ</span>') + '</div>' +
+      '<div class="grid2">' +
+      (seek ? '<button class="btn sub sm" style="height:40px" disabled>Čaká na náhradu</button>'
+        : '<button class="btn sm ' + (conf ? 'ok' : '') + '" style="height:40px" data-a="confirm" data-d="' + g.s.date + '" data-on="' + (conf ? '0' : '1') + '">' + (conf ? '✓ Potvrdené' : 'Potvrdiť účasť') + '</button>') +
+      '<button class="btn sm ' + (seek ? 'sub' : 'gold') + '" style="height:40px" data-a="seek" data-keys="' + esc(g.keys.join(',')) + '" data-on="' + (seek ? '0' : '1') + '">' + (seek ? 'Zrušiť hľadanie' : 'Hľadám náhradu') + '</button></div>' +
+      (canLeave && !seek ? '<button class="link xs" style="align-self:flex-start;color:var(--mu)" data-a="leave" data-keys="' + esc(g.keys.join(',')) + '">Odhlásiť sa zo služby</button>' : '') +
+      '</div>');
+  });
+
+  // nemôžem
+  const mine = B().absences.filter(a => a.name === me.name);
+  const today = B().today;
+  h.push('<h2>Nemôžem</h2><div class="card pad stack" style="gap:12px">' +
+    (mine.length ? '<div>' + mine.map(a => '<div class="abs"><div class="stack" style="gap:2px"><span style="font-size:14px;font-weight:600">' + (a.from === a.to ? ddy(a.from) : dds(a.from) + ' – ' + ddy(a.to)) + '</span><span class="small muted">' + esc(a.reason || 'bez dôvodu') + '</span></div>' +
+      '<button class="x" data-a="absDel" data-id="' + a.id + '" data-from="' + a.from + '" aria-label="Zmazať">×</button></div>').join('') + '</div>'
+      : '<span class="small muted" style="line-height:1.45">Keď vieš, že nemôžeš, zapíš si to sem. Ak už máš v tom čase službu, automaticky ťa z nej vyradíme a admin dostane info.</span>') +
+    '<div class="grid2"><label class="fld">Od<input id="absFrom" class="inp" type="date" min="' + today + '" value="' + esc(S.f.absFrom || '') + '" data-k="absFrom"></label>' +
+    '<label class="fld">Do<input id="absTo" class="inp" type="date" min="' + esc(S.f.absFrom || today) + '" value="' + esc(S.f.absTo || '') + '" data-k="absTo"></label></div>' +
+    '<label class="fld">Dôvod (nepovinné)<input id="absReason" class="inp" maxlength="200" value="' + esc(S.f.absReason || '') + '" data-k="absReason"></label>' +
+    '<button class="btn ghost full" data-a="absAdd">+ Pridať neprítomnosť</button></div>');
+
+  h.push(vJaExtra());
+  h.push(vJaNotif());
+  h.push(vJaPrefs());
+  h.push(vJaReport());
+  h.push('<div class="xs dim" style="text-align:center;padding:6px 0 2px">Stream tím · v' + APP_VERSION + '</div>');
+
+  // kontakt
+  h.push('<h2>Kontakt</h2><div class="card pad stack" style="gap:10px"><label class="fld">Telefón (uvidí ho tím)<input id="phone" class="inp" type="tel" inputmode="tel" value="' + esc(S.f.phone != null ? S.f.phone : me.phone) + '" data-k="phone" placeholder="+421 …"></label>' +
+    '<button class="btn ghost full" data-a="savePhone">Uložiť telefón</button><span class="xs dim">Meno a e-mail mení admin.</span></div>');
+  h.push('<button class="btn sub full" style="margin-top:8px" data-a="logout">Odhlásiť sa z appky</button>');
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+
+// ---------- TÍM ----------
+function vTim() {
+  const h = [], views = [['ludia', 'Ľudia']];
+  if (isAdmin()) views.push(['zrucnosti', 'Zručnosti' + ((B().requests || []).length ? ' •' : '')]);
+  if (isAdmin()) views.push(['statistiky', 'Štatistiky']);
+  views.push(['nemozem', 'Kto nemôže'], ['navody', 'Návody'], ['technika', 'Technika']);
+  if (isAdmin()) views.push(['emaily', 'Nastavenia']);
+  if (!views.some(v => v[0] === S.timView)) S.timView = 'ludia';
+  const v = S.timView;
+  const btn = v === 'ludia' && isAdmin() ? '<button class="btn ghost sm" data-a="memberEdit">+ Pridať člena</button>'
+    : v === 'nemozem' && isAdmin() ? '<button class="btn ghost sm" data-a="absFor">+ Za niekoho</button>'
+    : v === 'technika' && isAdmin() ? '<button class="btn ghost sm" data-a="techEdit">+ Pridať</button>' : '';
+  h.push('<div class="between"><h1>Tím</h1>' + btn + '</div>');
+  h.push(chipRow(views, v, 'timView', true));
+  if (v === 'nemozem') h.push(vTimAbs());
+  else if (v === 'emaily') h.push(vTimMail());
+  else if (v === 'zrucnosti') h.push(vTimSkills());
+  else if (v === 'navody') h.push(vTimGuides());
+  else if (v === 'technika') h.push(vTimTech());
+  else if (v === 'statistiky') h.push(vTimStats());
+  else h.push(vTimPeople());
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+
+const APP_VERSION = '2.9.0';
+function vTimPeople() {
+  const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
+  const h = [];
+  if (isAdmin()) {
+    const noMail = team.filter(m => m.active && !m.email).length;
+    h.push('<button class="btn ghost sm full" data-a="welcomeAll">✉️ Poslať uvítací e-mail všetkým</button>');
+    if (noMail) h.push('<div class="note">⚠ ' + noMail + (noMail === 1 ? ' člen nemá' : ' členovia nemajú') + ' e-mail – nevedia sa prihlásiť ani dostávať pripomienky. Ťukni na nich a doplň ho.</div>');
+  }
+  team.forEach(m => {
+    const tel = m.phone ? '<a class="ibtn" href="tel:' + esc(m.phone.replace(/[^\d+]/g, '')) + '" aria-label="Zavolať ' + esc(m.name) + '">' + IC.phone + '</a>' : '';
+    const mail = m.email ? '<a class="ibtn" href="mailto:' + esc(m.email) + '" aria-label="Napísať ' + esc(m.name) + '">' + IC.mail + '</a>' : '';
+    const inner = '<span class="pav">' + esc(initial(m.name)) + '</span><div class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:14px;font-weight:600">' + esc(m.name) + (m.name === ME().name ? ' <span class="xs muted">(ty)</span>' : '') + '</span>' +
+      '<span class="role ' + m.role + '">' + ROLE_SK[m.role] + (m.active ? '' : ' · neaktívny') + (isAdmin() && !m.email ? ' · <span style="color:#F87171">bez e-mailu</span>' : '') + '</span>' +
+      (isAdmin() && m.note ? '<span class="xs dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.note) + '</span>' : '') + '</div>';
+    if (isAdmin()) h.push('<div class="person-card' + (m.active ? '' : ' off') + '"><button data-a="memberEdit" data-n="' + esc(m.name) + '" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:none;background:transparent;text-align:left;padding:0">' + inner + '</button>' + tel + mail + '</div>');
+    else h.push('<div class="person-card">' + inner + tel + mail + '</div>');
+  });
+  return '<div class="stack" style="gap:8px">' + h.join('') + '</div>';
+}
+
+function vTimAbs() {
+  const list = B().absences.slice().sort((a, b) => a.from < b.from ? -1 : 1);
+  if (!list.length) return '<div class="empty">Nikto nemá zapísané Nemôžem. 🙌</div>';
+  return '<div class="card" style="padding:2px 14px">' + list.map(a => '<div class="abs"><div class="row" style="gap:12px;min-width:0"><span class="pav" style="width:32px;height:32px;font-size:13px">' + esc(initial(a.name)) + '</span><div class="stack" style="gap:2px;min-width:0"><span style="font-size:14px;font-weight:600">' + esc(a.name) + '</span>' +
+    '<span class="small muted">' + (a.from === a.to ? ddy(a.from) : dds(a.from) + ' – ' + ddy(a.to)) + (a.reason ? ' · ' + esc(a.reason) : '') + '</span></div></div>' +
+    (isAdmin() || a.name === ME().name ? '<button class="x" data-a="absDel" data-id="' + a.id + '" data-from="' + a.from + '" aria-label="Zmazať">×</button>' : '') + '</div>').join('') + '</div>';
+}
+
+function vTimMail() {
+  const set = {}; (B().settings || []).forEach(x => set[x.k] = x);
+  const val = (k) => S.f['set_' + k] !== undefined ? S.f['set_' + k] : (set[k] ? set[k].v : '');
+  const num = (k, l, sub) => '<label class="fld">' + l + '<input id="set_' + k + '" class="inp mono" type="number" min="0" max="' + (k === 'hour' ? 23 : 60) + '" value="' + esc(val(k)) + '" data-k="set_' + k + '">' + (sub ? '<span class="xs dim">' + sub + '</span>' : '') + '</label>';
+  const tog = (k, l, sub) => '<button class="tg" data-a="setTog" data-k="' + k + '"><span class="t">' + l + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="track' + (val(k) ? ' on' : '') + '"></span></button>';
+  const txt = (k, l, sub, area) => '<label class="fld">' + l + (area ? '<textarea id="set_' + k + '" class="inp" rows="2" data-k="set_' + k + '">' + esc(val(k)) + '</textarea>' : '<input id="set_' + k + '" class="inp" value="' + esc(val(k)) + '" data-k="set_' + k + '">') + (sub ? '<span class="xs dim">' + sub + '</span>' : '') + '</label>';
+  const q = B().quota;
+  const h = [];
+  h.push('<div class="card pad quota"><b style="color:' + (q != null && q < 20 ? '#F87171' : '#E6EDF5') + '">' + (q == null ? '?' : q) + '</b><div class="stack" style="gap:2px"><span style="font-size:14px;font-weight:600">e-mailov dnes ešte zostáva</span><span class="xs muted">Google povoľuje cca 100 e-mailov denne (bezplatný účet).</span></div></div>');
+  h.push('<span class="lbl" style="margin-top:6px">ROZPIS A ZÁPIS</span><div class="card pad stack" style="gap:12px">' +
+    num('openWeeks', 'Otvorený zápis – koľko nedieľ dopredu', 'Od aktuálnej nedele vrátane. Ďalej sa môže zapísať len admin. 0 = bez obmedzenia.') +
+    tog('autoSundays', 'Dopĺňať nedele automaticky', 'chýbajúce nedele v okne zápisu pribudnú samy') +
+    txt('streamOrg', 'Názov streamu – stredná časť', 'Téma - Rečník | <b>toto</b> | Nedeľa 23.11.2026') + '</div>');
+  h.push('<span class="lbl">PRIPOMIENKY PRED SLUŽBOU</span><div class="card pad stack" style="gap:12px">' + tog('remindOn', 'Posielať pripomienky', 'každému, kto má službu') +
+    '<div class="grid2">' + num('remindDays', 'Koľko dní vopred') + num('hour', 'O koľkej (0–23)') + '</div></div>');
+  h.push('<span class="lbl">UPOZORNENIA</span><div class="card" style="padding:4px 14px">' +
+    tog('nConfirm', 'Pripomenúť potvrdenie účasti', 'ak človek nepotvrdil') +
+    tog('nChange', 'Zmena v mojich službách', 'presun adminom, prebratie služby') +
+    tog('nSeek', 'Hľadá sa náhrada → tímu', 'e-mail ľuďom, ktorí môžu zastúpiť') +
+    tog('nAbsence', 'Niekto nemôže → adminom', 'aj keď sa niekto odhlási') +
+    tog('nMissing', 'Chýbajúce obsadenie → adminom', 'povinné pozície (Strih, Hlavná, Bočná)') +
+    tog('nPublish', 'Zverejnený rozpis → ľuďom', 'po zverejnení návrhu z generátora') +
+    tog('nRequest', 'Žiadosti a feedback → adminom', 'zmena preferencií, „Niečo nefungovalo?“') + '</div>');
+  h.push('<div class="card pad stack" style="gap:12px"><div class="grid2">' + num('confirmDays', 'Potvrdenie – dní vopred') + num('missingDays', 'Chýbajúce – dní vopred', '+ ešte 2 dni vopred') + '</div>' +
+    num('leaveDays', 'Odhlásiť sa sám najneskôr dní vopred', 'Neskôr už len cez „Hľadám náhradu“.') + '</div>');
+  h.push('<span class="lbl">TEXT E-MAILU</span><div class="card pad stack" style="gap:12px">' + txt('intro', 'Úvod', '{meno} = meno príjemcu') + txt('outro', 'Záver', '', true) + txt('signature', 'Podpis') + txt('replyTo', 'Odpovede posielať na e-mail', 'nepovinné') +
+    txt('appUrl', 'Adresa appky na plochu (GitHub)', 'zobrazí sa členom na nástenke ako „Pridaj si appku na plochu“') +
+    '<label class="fld">Adresa webu<input class="inp mono" style="font-size:12px" value="' + esc(val('webUrl')) + '" readonly></label></div>');
+  h.push('<div class="grid2"><button class="btn" data-a="saveSettings">Uložiť</button><button class="btn ghost" data-a="testMail">Poslať test</button></div>');
+  h.push('<button class="btn sub full" data-a="mailLog">' + (S.mailLog ? 'Obnoviť históriu e-mailov' : 'Zobraziť históriu e-mailov') + '</button>');
+  if (S.mailLog) h.push(S.mailLog.length ? '<div class="card" style="padding:2px 14px">' + S.mailLog.map(m => { const d = m.at ? new Date(m.at) : null; return '<div class="logrow"><div class="between"><span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(m.subject) + '</span><span class="mono xs muted" style="flex-shrink:0">' + (d ? d.getDate() + '.' + (d.getMonth() + 1) + '. ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '') + '</span></div><span class="xs ' + (m.status === 'OK' ? 'muted' : '') + '" style="' + (m.status === 'OK' ? '' : 'color:#F87171') + '">' + esc(m.to) + ' · ' + esc(m.type) + (m.status === 'OK' ? '' : ' · ' + esc(m.status)) + '</span></div>'; }).join('') + '</div>' : '<div class="empty">Zatiaľ žiadne e-maily.</div>');
+  if (B().sheetUrl) h.push('<a class="btn sub full" href="' + esc(B().sheetUrl) + '" target="_blank" rel="noopener">Otvoriť tabuľku STREAM</a>');
+  return '<div class="stack" style="gap:12px">' + h.join('') + '</div>';
+}
+
+// ---------- PANELY ----------
+function vSheet() {
+  const sh = S.sheet; if (!sh) return '';
+  const fn = SHEETS[sh.kind]; if (!fn) return '';
+  return '<div class="ov" data-a="ovClose"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + fn(sh) + '</div></div>';
+}
+const fval = (k, d) => S.f[k] !== undefined ? S.f[k] : d;
+const SHEETS = {
+  pick(sh) {
+    const s = svcOf(sh.date), k = sh.k, cur = s.slots[k] || '', p = PK[k.slice(2)];
+    const other = p.once ? null : (k[0] === '1' ? '2' : '1') + k.slice(1);
+    const otherOk = other && (other in s.slots) && (!s.slots[other] || s.slots[other] === cur);
+    const both = fval('pickBoth', true);
+    const team = B().team.filter(m => m.active && m.role !== 'Consultant');
+    const ignore = otherOk && both ? [k, other] : [k];
+    const rows = team.map(m => ({ m, why: m.name === cur ? '' : canServe(m.name, s, k, ignore) })).sort((a, b) => (!!a.why - !!b.why) || a.m.name.localeCompare(b.m.name, 'sk'));
+    return '<div class="stack" style="gap:4px;margin-bottom:10px"><h3>' + p.name + (p.once ? '' : ' · ' + k[0] + '. polovica') + '</h3><span class="small muted">' + dayN(s.date) + ' ' + ddy(s.date) + (cur ? ' · teraz: <b style="color:#E6EDF5">' + esc(cur) + '</b>' : '') + '</span></div>' +
+      (otherOk ? '<label class="check"><input type="checkbox" data-k="pickBoth" data-rerender="1"' + (both ? ' checked' : '') + '> Rovnako aj ' + other[0] + '. polovica</label>' : '') +
+      '<div>' + rows.map(r => '<button class="opt' + (r.m.name === cur ? ' cur' : '') + (r.why ? ' bad' : '') + '" data-a="assign" data-n="' + esc(r.m.name) + '"><span class="pav" style="width:32px;height:32px;font-size:13px">' + esc(initial(r.m.name)) + '</span><span class="t"><b>' + esc(r.m.name) + '</b>' + (r.why ? '<small style="color:' + (r.why === 'nemôže' ? '#F5A524' : '#8B9AB0') + '">' + esc(r.why) + '</small>' : '') + '</span>' + (r.m.name === cur ? '<span class="xs" style="color:#38BDF8;font-weight:700">TERAZ</span>' : '') + '</button>').join('') + '</div>' +
+      vPickTrain(s, k, cur, ignore) +
+      '<div class="grid2" style="margin-top:12px">' + (cur ? '<button class="btn danger" data-a="assign" data-n="">Uvoľniť</button>' : '<span></span>') + '<button class="btn sub" data-a="closeSheet">Zavrieť</button></div>';
+  },
+  both(sh) {
+    const p = PK[sh.k.slice(2)];
+    return '<div class="stack" style="gap:14px"><div class="stack" style="gap:4px"><h3>Zapísať sa na ' + p.name + '</h3><span class="small muted">' + dayN(sh.date) + ' ' + ddy(sh.date) + ' · na rovnakú pozíciu je voľno aj v ' + sh.other[0] + '. polovici.</span></div>' +
+      '<button class="btn full" data-a="signDo" data-both="1">Obe polovice</button><button class="btn ghost full" data-a="signDo" data-both="0">Len ' + sh.k[0] + '. polovica</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  confirm(sh) {
+    return '<div class="stack" style="gap:14px"><div class="stack" style="gap:6px"><h3>' + esc(sh.title) + '</h3><div class="small mu2" style="line-height:1.5">' + sh.html + '</div></div>' +
+      '<button class="btn full ' + (sh.danger ? 'danger' : '') + '" data-a="confirmYes">' + esc(sh.yes || 'Pokračovať') + '</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  news(sh) {
+    const n = sh.id ? B().news.find(x => x.id === sh.id) || {} : {};
+    const type = fval('nType', n.type || 'Info');
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.id ? 'Upraviť oznam' : 'Nový oznam') + '</h3>' +
+      '<div class="chips">' + ['Stretnutie', 'Zmena', 'Info'].map(t => '<button class="chipbtn' + (type === t ? ' on' : '') + '" data-a="fset" data-k="nType" data-v="' + t + '">' + t + '</button>').join('') + '</div>' +
+      '<label class="fld">Nadpis<input id="nTitle" class="inp" maxlength="140" value="' + esc(fval('nTitle', n.title || '')) + '" data-k="nTitle"></label>' +
+      '<label class="fld">Kedy (nepovinné)<input id="nWhen" class="inp" maxlength="80" placeholder="napr. Ne 29. 11. · po zhromaždení" value="' + esc(fval('nWhen', n.when || '')) + '" data-k="nWhen"></label>' +
+      '<label class="fld">Text<textarea id="nText" class="inp" rows="5" data-k="nText">' + esc(fval('nText', n.text || '')) + '</textarea></label>' +
+      '<label class="check"><input type="checkbox" data-k="nPinned"' + (fval('nPinned', !!n.pinned) ? ' checked' : '') + '> Pripnúť navrch</label>' +
+      '<label class="check"><input type="checkbox" data-k="nMail"' + (fval('nMail', false) ? ' checked' : '') + '> Poslať aj e-mailom celému tímu</label>' +
+      '<button class="btn full" data-a="newsSave">' + (sh.id ? 'Uložiť' : 'Zverejniť') + '</button>' +
+      (sh.id ? '<button class="btn danger full" data-a="newsDel">Zmazať oznam</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  member(sh) {
+    const m = sh.name ? B().team.find(x => x.name === sh.name) || {} : { active: true, role: 'User' };
+    const role = fval('mRole', m.role), active = fval('mActive', m.active !== false);
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.name ? esc(sh.name) : 'Nový člen') + '</h3>' +
+      '<label class="fld">Meno (tak, ako sa zobrazí v rozpise)<input id="mName" class="inp" maxlength="40" value="' + esc(fval('mName', m.name || '')) + '" data-k="mName"></label>' +
+      '<label class="fld">E-mail (na prihlásenie)<input id="mEmail" class="inp" type="email" autocapitalize="none" value="' + esc(fval('mEmail', m.email || '')) + '" data-k="mEmail"></label>' +
+      '<label class="fld">Telefón<input id="mPhone" class="inp" type="tel" value="' + esc(fval('mPhone', m.phone || '')) + '" data-k="mPhone"></label>' +
+      '<div class="fld"><span>Rola</span><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + ['User', 'Admin', 'Consultant'].map(r => '<button class="' + (role === r ? 'on' : '') + '" data-a="fset" data-k="mRole" data-v="' + r + '">' + r + '</button>').join('') + '</div>' +
+      '<span class="xs dim" style="line-height:1.45">' + ({ User: 'Vidí rozpis, zapisuje sa na služby, Nemôžem, náhrady.', Admin: 'Upravuje všetko – rozpis, tím, oznamy, e-maily.', Consultant: 'Ako User, ale nie je v rozpise a nechodia mu pripomienky.' })[role] + '</span></div>' +
+      '<button class="tg" data-a="fset" data-k="mActive" data-v="' + (active ? '0' : '1') + '"><span class="t">Aktívny<small>neaktívny sa neprihlási a vypadne z budúcich služieb</small></span><span class="track' + (active ? ' on' : '') + '"></span></button>' +
+      '<label class="fld">Poznámka (vidia len admini)<textarea id="mNote" class="inp" rows="2" data-k="mNote">' + esc(fval('mNote', m.note || '')) + '</textarea></label>' +
+      (!sh.name ? '<label class="check"><input type="checkbox" data-k="mInvite"' + (fval('mInvite', true) ? ' checked' : '') + '> Poslať uvítací e-mail (odkaz + ako začať)</label>' : '') +
+      '<button class="btn full" data-a="memberSave">' + (sh.name ? 'Uložiť' : 'Pridať člena') + '</button>' +
+      (sh.name && m.email && m.active !== false ? '<button class="btn ghost sm full" data-a="welcomeOne">✉️ Poslať uvítací e-mail</button>' : '') +
+      (sh.name ? '<div class="grid2"><button class="btn sub" data-a="logoutAll" data-e="' + esc(m.email || '') + '"' + (m.email ? '' : ' disabled') + '>Odhlásiť všade</button><button class="btn danger" data-a="memberDel">Zmazať</button></div>' : '') +
+      '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  svc(sh) {
+    const s = sh.date ? svcOf(sh.date) : null;
+    const typ = fval('sTyp', svcType(s)), one = fval('sOne', typ !== 'Bohoslužba');
+    return '<div class="stack" style="gap:12px"><h3>' + (s ? 'Podujatie ' + ddy(s.date) : 'Pridať podujatie') + '</h3>' +
+      (s ? '' : '<label class="fld">Dátum<input id="sDate" class="inp" type="date" min="' + B().today + '" value="' + esc(fval('sDate', '')) + '" data-k="sDate"></label>') +
+      '<label class="fld">Typ podujatia<select id="sTyp" class="inp" data-k="sTyp" data-rerender="1">' + SVC_TYPES.concat(['Iné podujatie']).map(t => '<option' + (typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+      (typ === 'Iné podujatie' ? '<label class="fld">Názov podujatia<input id="sAkcia" class="inp" maxlength="60" placeholder="napr. Krst, Koncert…" value="' + esc(fval('sAkcia', s && svcType(s) === 'Iné podujatie' ? s.akcia : '')) + '" data-k="sAkcia"></label>' : '') +
+      '<div class="grid2"><label class="fld">' + (s && !s.halves.find(x => x.h === 2) || (!s && one) ? 'Čas' : '1. polovica') + '<input id="sT1" class="inp" type="time" value="' + esc(fval('sT1', s ? halfTime(s, 1) : '10:00')) + '" data-k="sT1"></label>' +
+      ((s ? s.halves.find(x => x.h === 2) : !one) ? '<label class="fld">2. polovica<input id="sT2" class="inp" type="time" value="' + esc(fval('sT2', s ? halfTime(s, 2) : '11:10')) + '" data-k="sT2"></label>' : '') + '</div>' +
+      (s ? '' : '<label class="check"><input type="checkbox" data-k="sOne" data-rerender="1"' + (one ? ' checked' : '') + '> Len jedna časť (bez 2. polovice)</label>') +
+      (s && s.halves.find(x => x.h === 1) ? (s.halves.find(x => x.h === 2)
+        ? '<button class="btn sub sm full" data-a="svcHalf" data-v="0">Len jedna časť – zrušiť 2. polovicu</button>'
+        : '<button class="btn ghost sm full" data-a="svcHalf" data-v="1">+ Pridať 2. polovicu</button>') : '') +
+      (s ? '<label class="fld">Poznámka pre tím (zobrazí sa v rozpise aj v pripomienke)<textarea id="sNote" class="inp" rows="2" data-k="sNote">' + esc(fval('sNote', s.note || '')) + '</textarea></label>' +
+        '<div class="grid2"><label class="fld">Téma kázne<input id="sTema" class="inp" maxlength="140" value="' + esc(fval('sTema', s.tema || '')) + '" data-k="sTema"></label><label class="fld">Rečník<input id="sRec" class="inp" maxlength="80" value="' + esc(fval('sRec', s.recnik || '')) + '" data-k="sRec"></label></div><span class="xs dim" style="margin-top:-6px">Do názvu streamu na Nástenke.</span>' : '') +
+      '<button class="btn full" data-a="svcSave">' + (s ? 'Uložiť' : 'Pridať') + '</button>' +
+      (s ? '<button class="btn danger full" data-a="svcDel">Zmazať podujatie</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  absFor() {
+    const team = B().team.filter(m => m.active);
+    const who = fval('afName', '');
+    return '<div class="stack" style="gap:12px"><h3>Nemôžem – za niekoho</h3>' +
+      '<label class="fld">Kto<select id="afName" class="inp" data-k="afName"><option value="">– vyber –</option>' + team.map(m => '<option' + (who === m.name ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select></label>' +
+      '<div class="grid2"><label class="fld">Od<input id="afFrom" class="inp" type="date" min="' + B().today + '" value="' + esc(fval('afFrom', '')) + '" data-k="afFrom"></label><label class="fld">Do<input id="afTo" class="inp" type="date" min="' + B().today + '" value="' + esc(fval('afTo', '')) + '" data-k="afTo"></label></div>' +
+      '<label class="fld">Dôvod (nepovinné)<input id="afReason" class="inp" value="' + esc(fval('afReason', '')) + '" data-k="afReason"></label>' +
+      '<span class="xs dim">Ak má v tom čase službu, automaticky ho z nej vyradíme.</span>' +
+      '<button class="btn full" data-a="absForSave">Uložiť</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  }
+};
+function openSheet(kind, data) { S.sheet = Object.assign({ kind }, data || {}); render(); }
+function ask(title, html, yes, onYes, danger) { S.sheet = { kind: 'confirm', title, html, yes, onYes, danger }; render(); }
+function clearF(prefix) { Object.keys(S.f).forEach(k => { if (k.indexOf(prefix) === 0) delete S.f[k]; }); }
+
+// ================= AKCIE =================
+const A = {
+  async fullscreen() {
+    try {
+      if (fsOn()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { const r = document.documentElement; await (r.requestFullscreen || r.webkitRequestFullscreen).call(r, { navigationUI: 'hide' }); }
+    } catch (e) { toast('Tento prehliadač celú obrazovku nepovolil.', 'warn'); }
+  },
+  tab(d) { S.tab = d.t; ls.set('st_tab', d.t); S.sheet = null; render(); window.scrollTo(0, 0); },
+  timView(d) { S.timView = d.v; render(); },
+  pickDate(d) { S.date = d.d; render(); },
+  goDate(d) { S.date = d.d; A.tab({ t: 'rozpis' }); },
+  ovClose(d, el, e) { if (e.target === el) { S.sheet = null; render(); } },
+  closeSheet() { S.sheet = null; render(); },
+  confirmYes() { const f = S.sheet && S.sheet.onYes; S.sheet = null; render(); if (f) f(); },
+  fset(d) { S.f[d.k] = d.v === '1' ? true : d.v === '0' ? false : d.v; render(); },
+
+  // login
+  async sendCode() {
+    const L = S.login; const el = document.getElementById('lemail'); if (el) L.email = el.value.trim();
+    L.err = '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(L.email)) { L.err = 'Zadaj platný e-mail.'; render(); return; }
+    if (S.busy) return;
+    S.busy = true; document.body.classList.add('busy');
+    try { await api('requestCode', { email: L.email }); ls.set('st_email', L.email); L.step = 'code'; L.code = ''; toast('Kód je na ceste – pozri e-mail', 'ok'); }
+    catch (e) { L.err = e.message; }
+    finally { S.busy = false; document.body.classList.remove('busy'); render(); if (L.step === 'code') { const c = document.getElementById('c0'); if (c) c.focus(); } }
+  },
+  loginBack() { S.login.step = 'email'; S.login.err = ''; render(); },
+  async verify() {
+    const L = S.login;
+    if ((L.code || '').length !== 6) { L.err = 'Zadaj všetkých 6 číslic.'; render(); return; }
+    if (S.busy) return;
+    S.busy = true; document.body.classList.add('busy'); L.err = '';
+    try { const d = await api('verify', { email: L.email, code: L.code }); S.token = d.token; ls.set('st_token', d.token); setBoot(d.boot); S.tab = 'nastenka'; }
+    catch (e) { L.err = e.message; L.code = ''; }
+    finally { S.busy = false; document.body.classList.remove('busy'); render(); }
+  },
+  logout() {
+    ask('Odhlásiť sa?', 'Na tomto zariadení sa budeš musieť znova prihlásiť kódom z e-mailu.', 'Odhlásiť', async () => {
+      try { await api('logout'); } catch (e) {}
+      forget(); render();
+    });
+  },
+
+  // rozpis
+  sign(d) {
+    const [date, h, pos] = d.key.split('|'), s = svcOf(date), k = h + '|' + pos;
+    const other = PK[pos].once ? null : (h === '1' ? '2' : '1') + '|' + pos;
+    if (other && (other in s.slots) && !s.slots[other] && !canServe(ME().name, s, other, [k, other])) return openSheet('both', { date, k, other });
+    call('signUp', { keys: [d.key] }, { local: L_set([d.key], ME().name) });
+  },
+  signDo(d) {
+    const sh = S.sheet, keys = [sh.date + '|' + sh.k];
+    if (d.both === '1') keys.push(sh.date + '|' + sh.other);
+    call('signUp', { keys }, { local: L_set(keys, ME().name) });
+  },
+  pick(d) { const [date, h, pos] = d.key.split('|'); delete S.f.pickBoth; openSheet('pick', { date, k: h + '|' + pos }); },
+  assign(d) {
+    const sh = S.sheet, s = svcOf(sh.date), k = sh.k, cur = s.slots[k] || '';
+    const p = PK[k.slice(2)], other = p.once ? null : (k[0] === '1' ? '2' : '1') + k.slice(1);
+    const keys = [sh.date + '|' + k];
+    if (other && (other in s.slots) && fval('pickBoth', true) && (!s.slots[other] || s.slots[other] === cur)) keys.push(sh.date + '|' + other);
+    call('assign', { keys, name: d.n }, { local: L_set(keys, d.n) });
+  },
+  take(d) {
+    const keys = d.keys.split(','), k0 = keys[0].split('|');
+    ask('Zobrať službu?', '<b>' + esc(PK[k0[2]].name) + '</b> · ' + dayN(k0[0]) + ' ' + ddy(k0[0]) + (keys.length === 2 ? ' · obe polovice' : PK[k0[2]].once ? '' : ' · ' + k0[1] + '. polovica') + '<br>Za: <b>' + esc(d.who) + '</b>. Zmena platí hneď, ' + esc(d.who) + ' aj admin dostanú info.', 'Zoberiem', () => call('take', { keys }, { local: L_set(keys, ME().name) }));
+  },
+  confirm(d) {
+    const on = d.on === '1';
+    call('confirm', { date: d.d, on }, { local: (b) => { const s = b.services.find(x => x.date === d.d); keysOf(s).forEach(k => { if (s.slots[k] === ME().name) { s.st[k] = Object.assign({}, s.st[k]); if (on) s.st[k].conf = 1; else delete s.st[k].conf; } }); } });
+  },
+  seek(d) {
+    const keys = d.keys.split(',');
+    if (d.on === '0') return call('seek', { keys, on: false }, { local: L_st(keys, { seek: 0 }) });
+    ask('Hľadáš náhradu?', 'Služba sa v appke zvýrazní a ľudia, ktorí môžu, dostanú e-mail. <b>Kým ju niekto nezoberie, stále je tvoja.</b>', 'Hľadám náhradu', () => call('seek', { keys, on: true }, { local: L_st(keys, { seek: 1, conf: 0 }) }));
+  },
+  leave(d) {
+    const keys = d.keys.split(','), k0 = keys[0].split('|');
+    ask('Odhlásiť sa zo služby?', esc(PK[k0[2]].name) + ' · ' + dayN(k0[0]) + ' ' + ddy(k0[0]) + '. Miesto bude voľné a admin dostane info.', 'Odhlásiť sa', () => call('leave', { keys }, { local: L_set(keys, '') }), true);
+  },
+
+  // nemôžem
+  absAdd() {
+    const from = S.f.absFrom, to = S.f.absTo || S.f.absFrom;
+    if (!from) return toast('Vyber dátum „od“.', 'warn');
+    if (to < from) return toast('Dátum „do“ je skôr ako „od“.', 'warn');
+    const hit = myGroups().filter(g => g.s.date >= from && g.s.date <= to);
+    const reason = S.f.absReason || '';
+    const go = () => { clearF('abs'); call('absenceAdd', { from, to, reason }, { local: L_abs(ME().name, from, to, reason) }); };
+    if (hit.length) ask('V tom čase máš službu', 'Automaticky ťa vyradíme z:<br>' + hit.map(g => '• ' + dayN(g.s.date) + ' ' + dds(g.s.date) + ' – ' + esc(PK[g.pos].name)).join('<br>') + '<br><br>Miesto sa uvoľní a admin dostane info.', 'Uložiť a uvoľniť', go);
+    else go();
+  },
+  absDel(d) {
+    const a = B().absences.find(x => String(x.id) === d.id);
+    ask('Zmazať záznam Nemôžem?', esc(a ? a.name + ' · ' + dds(a.from) + ' – ' + ddy(a.to) : '') + '<br>Do uvoľnených služieb ťa naspäť automaticky nezapíšeme.', 'Zmazať', () => call('absenceDelete', { id: d.id, from: d.from }, { local: (b) => { b.absences = b.absences.filter(x => String(x.id) !== d.id); } }), true);
+  },
+  absFor() { clearF('af'); openSheet('absFor'); },
+  absForSave() {
+    if (!S.f.afName || !S.f.afFrom) return toast('Vyber člena a dátum.', 'warn');
+    const p = { name: S.f.afName, from: S.f.afFrom, to: S.f.afTo || S.f.afFrom, reason: S.f.afReason || '' };
+    clearF('af'); call('absenceAdd', p, { local: L_abs(p.name, p.from, p.to, p.reason) });
+  },
+
+  // profil
+  notif(d) {
+    const off = (ME().off || []).slice(), i = off.indexOf(d.k);
+    if (i >= 0) off.splice(i, 1); else off.push(d.k);
+    ME().off = off; render();
+    call('profile', { off }, { local: () => {} });
+  },
+  savePhone() { const phone = S.f.phone != null ? S.f.phone : ME().phone; delete S.f.phone; call('profile', { phone }, { local: (b) => { b.me.phone = phone; const t = b.team.find(x => x.name === b.me.name); if (t) t.phone = phone; } }); },
+
+  // oznamy
+  newsEdit(d) { clearF('n'); openSheet('news', { id: d.id || '' }); },
+  newsSave() {
+    const sh = S.sheet, n = sh.id ? B().news.find(x => x.id === sh.id) || {} : {};
+    const p = { id: sh.id, type: fval('nType', n.type || 'Info'), title: fval('nTitle', n.title || ''), when: fval('nWhen', n.when || ''), text: fval('nText', n.text || ''), pinned: fval('nPinned', !!n.pinned), mail: fval('nMail', false) };
+    if (!String(p.title).trim()) return toast('Doplň nadpis.', 'warn');
+    clearF('n');
+    call('newsSave', p, { local: (b) => upsert(b.news, 'id', p.id || '-', { id: p.id || tmpId(), at: p.id ? undefined : new Date().toISOString(), type: p.type, title: p.title, when: p.when, text: p.text, pinned: !!p.pinned, author: p.id ? undefined : ME().name }, true) });
+  },
+  newsDel() { const id = S.sheet.id; ask('Zmazať oznam?', 'Oznam zmizne z nástenky pre všetkých.', 'Zmazať', () => call('newsDelete', { id }, { local: (b) => { b.news = b.news.filter(x => x.id !== id); } }), true); },
+
+  // tím
+  welcomeAll() {
+    const n = B().team.filter(m => m.active && m.email).length;
+    ask('Poslať uvítací e-mail?', 'Odíde ' + n + ' aktívnym členom s e-mailom: odkaz na appku a ako začať (prihlásenie, plocha, notifikácie).', 'Poslať ' + n + '×', () => call('welcome', { all: true }));
+  },
+  welcomeOne() { const name = S.sheet.name; call('welcome', { name }, { closeSheet: false }); },
+  memberEdit(d) { clearF('m'); openSheet('member', { name: d.n || '' }); },
+  memberSave() {
+    const sh = S.sheet, m = sh.name ? B().team.find(x => x.name === sh.name) || {} : { active: true, role: 'User' };
+    const p = { orig: sh.name || '', name: fval('mName', m.name || ''), email: fval('mEmail', m.email || ''), phone: fval('mPhone', m.phone || ''), role: fval('mRole', m.role), active: fval('mActive', m.active !== false), note: fval('mNote', m.note || ''), invite: !sh.name && fval('mInvite', true) };
+    const go = () => { clearF('m'); call('memberSave', p, { local: (b) => upsert(b.team, 'name', p.orig || '-', { name: p.name, email: String(p.email).trim().toLowerCase(), phone: p.phone, role: p.role, active: p.active, note: p.note }) }); };
+    if (sh.name && m.active && p.active === false) ask('Deaktivovať ' + esc(m.name) + '?', 'Neprihlási sa do appky a vyradíme ho/ju zo všetkých budúcich služieb.', 'Deaktivovať', go, true);
+    else go();
+  },
+  memberDel() {
+    const name = S.sheet.name;
+    ask('Zmazať ' + name + '?', 'Člen zmizne z tímu a vyradíme ho z budúcich služieb. História v tabuľke ostane. Ak sa môže vrátiť, radšej ho len deaktivuj.', 'Zmazať natrvalo', () => call('memberDelete', { name }), true);
+  },
+  logoutAll(d) { call('logoutAll', { email: d.e }, { closeSheet: false }); },
+
+  // bohoslužby
+  svcAdd() { clearF('s'); openSheet('svc', { date: '' }); },
+  svcEdit() { clearF('s'); openSheet('svc', { date: S.date }); },
+  svcSave() {
+    const sh = S.sheet;
+    if (sh.date) {
+      const s = svcOf(sh.date);
+      const p = { date: sh.date, akcia: svcAkcia(fval('sTyp', svcType(s)), s), t1: fval('sT1', halfTime(s, 1)), t2: fval('sT2', halfTime(s, 2)), note: fval('sNote', s.note), tema: fval('sTema', s.tema || ''), recnik: fval('sRec', s.recnik || '') };
+      clearF('s');
+      call('serviceSave', p, { local: (b) => { const x = b.services.find(y => y.date === p.date); x.akcia = p.akcia; x.note = p.note; x.tema = p.tema; x.recnik = p.recnik; x.halves.forEach(h => { h.time = h.h === 1 ? p.t1 : p.t2; }); } });
+    } else {
+      if (!S.f.sDate) return toast('Vyber dátum.', 'warn');
+      const typ = fval('sTyp', 'Bohoslužba');
+      call('serviceAdd', { date: S.f.sDate, akcia: svcAkcia(typ, null), t1: fval('sT1', '10:00'), t2: fval('sT2', '11:10'), oneHalf: fval('sOne', typ !== 'Bohoslužba') }).then(r => { if (r && r.date) S.date = r.date; render(); });
+    }
+  },
+  limReq() {
+    const sk = mySk(), lv = limVal('jaLim', sk.max, sk.weeks), pref = lv[0] ? lv[0] + ' za ' + lv[1] : 'bez limitu';
+    clearF('jaLim');
+    call('prefRequest', { pos: 'limit', pref }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === 'limit')); b.requests.push({ id: 'tmp', name: ME().name, pos: 'limit', pref }); } });
+  },
+  pushEnable() { S.pushBusy = true; render(); try { window.top.postMessage({ stream: 'push-enable' }, '*'); } catch (e) { /* nevadí */ } setTimeout(() => { if (S.pushBusy) { S.pushBusy = false; render(); } }, 60000); },
+  pushTest() { call('pushTest', {}, { closeSheet: false }); },
+  pushOff() { try { window.top.postMessage({ stream: 'push-off' }, '*'); } catch (e) { /* nevadí */ } call('pushUnregister', {}, { closeSheet: false, local: (b) => { b.me.push = 0; } }); },
+  svcHalf(d) {
+    const date = S.sheet.date, s = svcOf(date);
+    if (d.v === '1') return call('serviceHalves', { date, two: true });
+    const ppl = Object.keys(s.slots).filter(k => k[0] === '2' && !PK[k.slice(2)].once && s.slots[k]).map(k => s.slots[k])
+      .concat(Object.keys(s.train || {}).filter(k => k[0] === '2').map(k => s.train[k])).filter((v, i, a) => v && a.indexOf(v) === i);
+    ask('Zrušiť 2. polovicu ' + ddy(date) + '?', ppl.length ? 'V 2. polovici sú zapísaní: ' + ppl.join(', ') + '. Dostanú e-mail, že ich služba odpadá.' : 'Podujatie bude mať len jednu časť.',
+      'Zrušiť 2. polovicu', () => call('serviceHalves', { date, two: false, force: true }), true);
+  },
+  svcDel() {
+    const date = S.sheet.date;
+    ask('Zmazať podujatie ' + ddy(date) + '?', 'Zmaže sa z Rozpisu.', 'Zmazať', async () => {
+      try { await call('serviceDelete', { date }); }
+      catch (e) { ask('Sú tam zapísaní ľudia', 'Na toto podujatie sú už zapísaní ľudia. Naozaj zmazať? (Nedostanú e-mail – daj im vedieť.)', 'Áno, zmazať', () => call('serviceDelete', { date, force: true }), true); }
+    }, true);
+  },
+
+  // e-maily
+  setTog(d) {
+    const cur = S.f['set_' + d.k] !== undefined ? S.f['set_' + d.k] : ((B().settings || []).find(x => x.k === d.k) || {}).v;
+    S.f['set_' + d.k] = !cur; render();
+  },
+  saveSettings() {
+    const p = {};
+    Object.keys(S.f).forEach(k => { if (k.indexOf('set_') === 0) p[k.slice(4)] = S.f[k]; });
+    if (!Object.keys(p).length) return toast('Nič si nezmenil.', 'warn');
+    clearF('set_');
+    call('settingsSave', p, { local: (b) => { (b.settings || []).forEach(x => { if (p[x.k] !== undefined) x.v = p[x.k]; }); if (p.appUrl !== undefined) b.cfg.appUrl = p.appUrl; if (p.leaveDays !== undefined) b.cfg.leaveDays = +p.leaveDays; } });
+  },
+  testMail() { call('testEmail'); },
+  async mailLog() {
+    if (S.busy) return;
+    S.busy = true; document.body.classList.add('busy');
+    try { S.mailLog = await api('mailLog'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; document.body.classList.remove('busy'); render(); }
+  }
+};
+
+// ================= FÁZA 2 + 3 =================
+const LV = ['neovláda', 'učí sa', 'samostatne', 'vie zaučiť'], LVS = ['–', 'U', 'S', 'Z'];
+const PREF = { main: ['★', 'hlavná špecializácia'], n: ['•', 'bežne'], low: ['↓', 'len v núdzi'], no: ['✕', 'nechce'] };
+const PREF_ORDER = ['main', 'n', 'low', 'no'];
+const canIdeas = () => isAdmin() || isCons();
+const mySk = () => B().mySkills || (B().skills || {})[ME().name] || null;
+const goalOf = (id) => (B().goals || []).find(g => g.id === id);
+const eur = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €';
+const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const prioB = (p) => p ? '<span class="prio p' + p + '">P' + p + '</span>' : '';
+const chev = (open) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B9AB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;transition:transform .15s;' + (open ? 'transform:rotate(180deg)' : '') + '"><path d="M6 9l6 6 6-6"/></svg>';
+function chipRow(items, cur, act, scroll) {
+  return '<div class="chips' + (scroll ? ' scroll noscroll' : '') + '">' + items.map(([k, l]) => '<button class="chipbtn' + (cur === k ? ' on' : '') + '" data-a="' + act + '" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
+}
+function segRow(items, cur, act) {
+  return '<div class="seg" style="grid-template-columns:repeat(' + items.length + ',minmax(0,1fr))">' + items.map(([k, l]) => '<button class="' + (cur === k ? 'on' : '') + '" data-a="' + act + '" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
+}
+function reqCard() {
+  const r = B().requests || [];
+  if (!isAdmin() || !r.length) return '';
+  return '<div class="reqcard"><span style="font-size:12px;font-weight:800;letter-spacing:.1em;color:#FDE68A">ŽIADOSTI O ZMENU PREFERENCIÍ</span>' +
+    r.map(x => '<div class="row" style="gap:8px"><span style="font-size:13px;flex:1;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + (x.pos === 'limit' ? 'ako často: ' + esc(limTxt.apply(null, parseLimC(x.pref))) : esc(PK[x.pos].name) + ': ' + PREF[x.pref][0] + ' ' + PREF[x.pref][1]) + '</span>' +
+      '<button class="btn xs" style="width:36px;height:36px;padding:0;background:#34D399" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="1" aria-label="Schváliť">✓</button>' +
+      '<button class="btn sub xs" style="width:36px;height:36px;padding:0" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="0" aria-label="Zamietnuť">✕</button></div>').join('') + '</div>';
+}
+
+// ---------- nástenka – karty navyše ----------
+function vNewsExtra(where) {
+  const h = [], cfg = B().cfg || {};
+  if (where === 'top') {
+    if (cfg.appUrl && !isStandalone() && ls.get('st_noinstall') !== '1')
+      h.push('<div class="card" style="border-style:dashed;border-color:#2D6A8F;padding:12px 14px;display:flex;align-items:center;gap:12px"><div class="ibtn" style="width:36px;height:36px;border:none;background:#0F2A40;border-radius:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div>' +
+        '<div class="stack" style="gap:2px;flex:1"><span style="font-size:13px;font-weight:700">Pridaj si appku na plochu</span><span class="small muted">Otvoríš ju jedným ťuknutím ako aplikáciu.</span></div>' +
+        '<button class="btn xs" data-a="installHow">Ako?</button><button class="link" style="color:var(--mu);font-size:20px;padding:0 4px" data-a="hideInstall" aria-label="Skryť">×</button></div>');
+    h.push(reqCard());
+  } else {
+    if (ls.get('st_nogmail') !== '1') {
+      const open = !!S.pushOpen, sender = (B().cfg || {}).sender || '';
+      h.push('<div class="card" style="overflow:hidden"><button data-a="pushGuide" style="width:100%;background:transparent;border:none;text-align:left;padding:14px;display:flex;align-items:center;gap:12px">' +
+        '<span class="ibtn" style="width:36px;height:36px;border:none;background:#0F2A40;border-radius:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>' +
+        '<span class="stack" style="gap:2px;flex:1"><span style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#38BDF8">NÁVOD</span><span style="font-size:15px;font-weight:700">Upozornenia v mobile</span></span>' + chev(open) + '</button>' +
+        (open ? '<div style="border-top:1px solid var(--line);padding:12px 14px 14px" class="stack">' +
+          '<span class="small mu2" style="line-height:1.5">Appka posiela upozornenia e-mailom. Aby ti v mobile pípli ako notifikácia:</span>' +
+          [['Pridaj si odosielateľa do kontaktov', 'E-maily chodia z adresy <b style="color:#E6EDF5">' + esc(sender || 'admina') + '</b> s menom „Stream tím CK Martin“. Tak nebudú padať do spamu.'], ['Zapni upozornenia v appke Gmail', 'Gmail → ☰ → Nastavenia → tvoj účet → Upozornenia → Všetky (alebo Vysoká priorita).'], ['Iný e-mailový klient?', 'Stačí mať zapnuté upozornenia na nové e-maily.']]
+            .map((x, i) => '<div class="row" style="gap:12px;align-items:flex-start"><span class="mono" style="width:24px;height:24px;flex-shrink:0;border-radius:50%;background:#12324A;color:#7DD3FC;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</span><span class="stack" style="gap:2px"><span style="font-size:14px;font-weight:600">' + x[0] + '</span><span class="small muted" style="line-height:1.45">' + x[1] + '</span></span></div>').join('') +
+          '<button class="btn ghost full" data-a="goNotif">Vybrať, čo mi má chodiť</button><button class="link small" style="color:var(--mu)" data-a="hidePush">Mám nastavené, skryť</button></div>' : '') + '</div>');
+    }
+  }
+  return h.join('');
+}
+
+// ---------- rozpis – generátor ----------
+function vGenerator() {
+  const d = B().draft, m = S.genMonths || 2;
+  let body;
+  if (d) {
+    const at = new Date(d.at);
+    body = '<div class="small mu2" style="line-height:1.5">Návrh z ' + at.getDate() + '. ' + (at.getMonth() + 1) + '. na ' + d.months + (d.months === 1 ? ' mesiac' : ' mesiace') + ' (do ' + dds(d.to) + '): <b style="color:#E6EDF5">' + d.items.length + ' miest</b>' +
+      (d.missing.length ? ' · <span style="color:#F87171">' + d.missing.length + '× chýba povinná</span>' : '') + '. V rozpise ich vidíš ako „návrh“.</div>' +
+      '<button class="btn ghost full" data-a="draftShow">Zobraziť návrh</button><div class="grid2"><button class="btn" data-a="draftPublish">Zverejniť</button><button class="btn sub" data-a="draftDiscard">Zahodiť</button></div>';
+  } else {
+    body = '<div class="small mu2" style="line-height:1.45">Vyplní prázdne miesta podľa zručností, preferencií a dostupnosti. Najprv vznikne návrh na schválenie.</div>' +
+      '<div class="grid3">' + [1, 2, 3].map(x => '<button class="chipbtn' + (m === x ? ' on' : '') + '" style="border-radius:10px;height:38px" data-a="genMonths" data-v="' + x + '">' + x + (x === 1 ? ' mesiac' : ' mesiace') + '</button>').join('') + '</div>' +
+      '<button class="btn full" data-a="generate">Vygenerovať návrh</button>';
+  }
+  return '<div class="gen"><div class="row" style="gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span style="font-size:15px;font-weight:700">Generátor rozpisu</span>' +
+    '<span style="margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.1em;color:#38BDF8;border:1px solid #1E4A6B;border-radius:6px;padding:2px 6px">ADMIN</span></div>' + body + '</div>';
+}
+function draftFor(key) { const d = B().draft; if (!d || !isAdmin()) return null; return d.items.find(x => x.key === key) || null; }
+
+// ---------- ja – sekcie navyše ----------
+function vJaPrefs() {
+  if (isCons()) return '';
+  const sk = mySk(); if (!sk) return '';
+  const reqs = (B().requests || []).filter(r => r.name === ME().name);
+  const lreq = reqs.find(r => r.pos === 'limit'), lv = limVal('jaLim', sk.max, sk.weeks), changed = (lv[0] || 0) !== (sk.max || 0) || (lv[0] && lv[1] !== (sk.weeks || 4));
+  return '<h2>Moje preferencie</h2><div class="card pad stack" style="gap:10px"><div class="small muted" style="line-height:1.45">Zmenu navrhneš adminovi – platí, keď ju potvrdí.</div>' +
+    '<div class="stack" style="gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line2)"><span style="font-size:14px;font-weight:600">Ako často chcem slúžiť</span>' +
+    '<span class="xs muted">Teraz: ' + esc(limTxt(sk.max, sk.weeks)) + (lreq ? ' · <span style="color:#FDE68A">čaká na schválenie: ' + esc(limTxt.apply(null, parseLimC(lreq.pref))) + '</span>' : '') + '</span>' +
+    limPicker('jaLim', sk.max, sk.weeks) +
+    (changed ? '<button class="btn sm full" data-a="limReq">Poslať adminovi</button>' : '') + '</div>' +
+    POS.map(p => {
+      const cur = sk[p.key].pref, pend = (reqs.find(r => r.pos === p.key) || {}).pref;
+      return '<div class="between" style="min-height:40px"><span class="stack" style="gap:1px"><span style="font-size:14px;font-weight:600">' + p.name + '</span><span class="xs muted">' + LV[sk[p.key].lvl] + (pend ? ' · <span style="color:#FDE68A">čaká na schválenie</span>' : '') + '</span></span><div class="pref">' +
+        PREF_ORDER.map(k => '<button class="' + (cur === k ? 'on ' + k : '') + (pend === k ? ' pend' : '') + '" data-a="prefReq" data-pos="' + p.key + '" data-p="' + k + '" aria-label="' + PREF[k][1] + '" title="' + PREF[k][1] + '">' + PREF[k][0] + '</button>').join('') + '</div></div>';
+    }).join('') +
+    '<div class="legend" style="padding-top:6px;border-top:1px solid var(--line2)"><span>★ hlavná</span><span>• bežne</span><span>↓ len v núdzi</span><span>✕ nechcem</span></div></div>';
+}
+function vJaNotif() {
+  const me = ME(), off = me.off || [];
+  const tg = (k, l, sub, on, dis) => '<button class="tg" data-a="notif" data-k="' + k + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '><span class="t">' + l + '<small>' + sub + '</small></span><span class="track' + (on ? ' on' : '') + '"></span></button>';
+  const mailOff = off.indexOf('email') >= 0;
+  return vJaPush() + '<h2>Upozornenia</h2><div class="card" style="padding:4px 14px 8px">' +
+    tg('email', 'Posielať mi e-maily', esc(me.email), !mailOff) +
+    '<span class="lbl" style="display:block;padding:14px 0 2px">ČO POSIELAŤ</span>' +
+    NOTIF.filter(n => !(isCons() && (n[0] === 'remind' || n[0] === 'confirm' || n[0] === 'publish'))).map(([k, l, sub]) => tg(k, l, sub, !mailOff && off.indexOf(k) < 0, mailOff)).join('') + '</div>';
+}
+function vJaPush() {
+  const c = B().cfg || {}, w = S.wrap, n = ME().push || 0;
+  if (!c.push) return '';
+  let body;
+  if (!w) body = '<span class="small mu2" style="line-height:1.5">Notifikácie fungujú v appke otvorenej <b>z ikony na ploche</b> (alebo z odkazu na GitHube), nie z odkazu v e-maile.</span>';
+  else if (!w.push) body = '<span class="small mu2" style="line-height:1.5">' + (w.ios && !w.standalone ? 'Na iPhone fungujú notifikácie len v appke <b>pridanej na plochu</b> (Safari → Zdieľať → Pridať na plochu) a iOS 16.4+.' : 'Tento prehliadač notifikácie nepodporuje. Na Androide použi Chrome.') + '</span>';
+  else if (w.perm === 'denied') body = '<span class="small mu2" style="line-height:1.5">Notifikácie sú pre appku <b>zablokované</b>. Povoľ ich v nastaveniach prehliadača / telefónu pre stránku appky a skús znova.</span><button class="btn ghost sm full" data-a="pushEnable">Skúsiť znova</button>';
+  else if (w.perm === 'granted' && n) body = '<span class="small" style="color:#34D399;font-weight:600">🔔 Zapnuté' + (n > 1 ? ' na ' + n + ' zariadeniach' : ' na tomto zariadení') + '</span>' +
+    '<span class="xs dim" style="line-height:1.45">Čo ti chodí, nastavíš nižšie. Ak chceš len notifikácie bez e-mailov, vypni „Posielať mi e-maily“.</span>' +
+    '<div class="grid2"><button class="btn ghost sm" data-a="pushTest">Poslať test</button><button class="btn sub sm" data-a="pushOff">Vypnúť</button></div>';
+  else body = '<span class="small mu2" style="line-height:1.5">Pripomienky, hľadanie náhrady či zmeny v službách ti prídu ako notifikácia do mobilu.</span>' +
+    '<button class="btn sm full" data-a="pushEnable"' + (S.pushBusy ? ' disabled' : '') + '>' + (S.pushBusy ? 'Čakám na povolenie…' : '🔔 Zapnúť notifikácie') + '</button>';
+  return '<h2>Notifikácie v mobile</h2><div class="card pad stack" style="gap:10px">' + body + '</div>';
+}
+function vJaExtra() {
+  const h = [];
+  h.push('<button class="card" data-a="calOpen" style="width:100%;text-align:left;padding:12px 14px;display:flex;align-items:center;gap:12px"><span class="ibtn" style="width:36px;height:36px;border:none;background:#0F2A40;border-radius:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg></span>' +
+    '<span class="stack" style="gap:2px;flex:1"><span style="font-size:14px;font-weight:700">Služby v mojom kalendári</span><span class="small muted">' + (ME().gcal ? 'Google Kalendár zapnutý ✓' : 'Google / Apple kalendár sa aktualizuje sám') + '</span></span><span class="small" style="font-weight:700;color:#38BDF8">' + (ME().gcal || ME().cal ? 'Nastaviť' : 'Pridať') + '</span></button>');
+  return h.join('');
+}
+function vJaReport() {
+  return '<h2>Niečo nefungovalo?</h2><div class="card pad stack" style="gap:10px"><label class="fld">Popíš problém zo služby (technika, stream, appka…)<textarea id="reportText" class="inp" rows="3" data-k="report" placeholder="Napr. bočná kamera na chvíľu vypadla počas kázne.">' + esc(S.f.report || '') + '</textarea></label>' +
+    '<button class="btn ghost full" data-a="report">Odoslať do Nápadov a úloh</button></div>';
+}
+
+// ---------- CIELE ----------
+function vCiele() {
+  const view = S.cView || 'ciele', h = [];
+  const btn = view === 'ciele' ? (isAdmin() ? '<button class="btn ghost sm" data-a="goalEdit">+ Nový cieľ</button>' : '') : (canIdeas() ? '<button class="btn ghost sm" data-a="ideaEdit">+ Nový nápad</button>' : '');
+  h.push('<div class="between"><h1>Ciele</h1>' + btn + '</div>');
+  h.push(segRow([['ciele', 'Ciele'], ['napady', 'Nápady a úlohy']], view, 'cView'));
+  h.push(view === 'napady' ? vNapady() : vGoals());
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+function vGoals() {
+  const hz = S.hz || 'kratko', h = [], ideas = B().ideas || [];
+  h.push(chipRow([['kratko', 'Krátkodobé'], ['dlho', 'Dlhodobé']], hz, 'hz'));
+  const goals = (B().goals || []).filter(g => g.hz === hz).sort((a, b) => ((a.status === 'Hotovo') - (b.status === 'Hotovo')) || a.prio - b.prio);
+  if (!goals.length) h.push('<div class="empty">Zatiaľ žiadne ciele.</div>');
+  S.openGoals = S.openGoals || {};
+  goals.forEach(g => {
+    const tasks = ideas.filter(t => t.goal === g.id), done = tasks.filter(t => t.done).length, open = !!S.openGoals[g.id];
+    const pct = tasks.length ? Math.round(done / tasks.length * 100) : (g.status === 'Hotovo' ? 100 : 0);
+    let inner = '';
+    if (open) {
+      inner = '<div style="border-top:1px solid var(--line);padding:4px 14px 12px">' +
+        (tasks.length ? tasks.sort((a, b) => a.done - b.done || (a.prio || 9) - (b.prio || 9)).map(t => '<div class="task">' + (canIdeas() ? '<button class="cb' + (t.done ? ' on' : '') + '" data-a="ideaToggle" data-id="' + esc(t.id) + '" aria-label="Hotovo">✓</button>' : '<span class="cb' + (t.done ? ' on' : '') + '">✓</span>') +
+          '<span class="stack" style="gap:2px;flex:1"><span style="font-size:14px;line-height:1.4;' + (t.done ? 'color:#6B7A8F;text-decoration:line-through' : '') + '">' + esc(t.text) + '</span><span class="xs dim">' + esc(t.author) + (t.prio ? ' · P' + t.prio : '') + '</span></span></div>').join('')
+          : '<div class="small muted" style="padding:10px 0">Zatiaľ bez úloh.</div>') +
+        (isAdmin() && tasks.length && done === tasks.length && g.status !== 'Hotovo' ? '<div class="row" style="gap:10px;margin-top:10px;background:#0E2A20;border:1px solid #1D5A43;border-radius:12px;padding:10px 12px"><span class="small" style="flex:1;color:#6EE7B7;font-weight:600">Všetky úlohy sú hotové 🎉</span><button class="btn ok xs" data-a="goalDone" data-id="' + esc(g.id) + '">Označiť cieľ hotový</button></div>' : '') +
+        (isAdmin() ? '<div class="grid2" style="margin-top:10px"><button class="btn ghost sm" data-a="addTask" data-id="' + esc(g.id) + '">+ Úloha</button><button class="btn sub sm" data-a="goalEdit" data-id="' + esc(g.id) + '">Upraviť cieľ</button></div>' : '') + '</div>';
+    }
+    h.push('<div class="goal' + (g.status === 'Hotovo' ? ' done' : '') + '"><button class="gh" data-a="goalOpen" data-id="' + esc(g.id) + '" aria-expanded="' + open + '">' +
+      '<span class="row" style="gap:10px;align-items:flex-start;width:100%">' + prioB(g.prio) + '<span class="stack" style="gap:3px;flex:1;min-width:0"><span style="font-size:15px;font-weight:700;line-height:1.3">' + esc(g.title) + '</span>' + (g.desc ? '<span class="small muted" style="line-height:1.35">' + esc(g.desc) + '</span>' : '') + '</span>' + chev(open) + '</span>' +
+      '<span class="row" style="gap:10px;width:100%"><span class="status st-' + esc(g.status) + '">' + esc(g.status) + '</span><span class="gbar"><i style="width:' + pct + '%;' + (g.status === 'Hotovo' ? 'background:#34D399' : '') + '"></i></span><span class="mono xs muted">' + (tasks.length ? done + '/' + tasks.length : '–') + '</span></span></button>' + inner + '</div>');
+  });
+  h.push('<div class="legend"><span>' + prioB(1) + ' najvyššia</span><span>' + prioB(4) + ' najnižšia priorita</span></div>');
+  return h.join('');
+}
+function vNapady() {
+  const f = S.iFilter || 'vsetko', h = [];
+  h.push(chipRow([['vsetko', 'Všetko'], ['feedback', 'Feedback'], ['otvorene', 'Otvorené'], ['ciel', 'S cieľom'], ['volne', 'Voľné nápady'], ['hotovo', 'Hotovo']], f, 'iFilter', true));
+  const fb = (t) => /^feedback$/i.test(t.tag);
+  const list = (B().ideas || []).filter(t => f === 'vsetko' || (f === 'feedback' && fb(t)) || (f === 'otvorene' && !t.done) || (f === 'hotovo' && t.done) || (f === 'ciel' && t.goal) || (f === 'volne' && !t.goal))
+    .sort((a, b) => (a.done - b.done) || ((fb(b) && !b.done) - (fb(a) && !a.done)) || ((a.prio || 9) - (b.prio || 9)));
+  if (!list.length) h.push('<div class="empty">Nič tu nie je.</div>');
+  list.forEach(t => {
+    const g = t.goal && goalOf(t.goal), isFb = fb(t) && !t.done;
+    const meta = [prioB(t.prio), t.tag ? '<span class="tagc' + (fb(t) ? ' fb' : '') + '">' + esc(t.tag) + '</span>' : '', g ? '<span class="goalc">◎ ' + esc(g.title) + '</span>' : '', t.note && t.note.length <= 24 ? '<span class="tagc">' + esc(t.note) + '</span>' : '', '<span class="xs dim">' + esc(t.author) + '</span>'].filter(Boolean).join('');
+    h.push('<div class="idea' + (isFb ? ' fb' : '') + '">' + (canIdeas() ? '<button class="cb' + (t.done ? ' on' : '') + '" data-a="ideaToggle" data-id="' + esc(t.id) + '" aria-label="Hotovo">✓</button>' : '<span class="cb' + (t.done ? ' on' : '') + '">✓</span>') +
+      '<' + (canIdeas() ? 'button data-a="ideaEdit" data-id="' + esc(t.id) + '" style="border:none;background:transparent;text-align:left;padding:0;flex:1;min-width:0"' : 'div style="flex:1;min-width:0"') + ' class="stack"><span style="font-size:14px;line-height:1.4;gap:6px;' + (t.done ? 'color:#6B7A8F;text-decoration:line-through' : '') + '">' + esc(t.text) + '</span>' +
+      (t.note && t.note.length > 24 ? '<span class="xs muted" style="margin-top:2px">' + esc(t.note) + '</span>' : '') +
+      '<span class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + meta + '</span></' + (canIdeas() ? 'button' : 'div') + '></div>');
+  });
+  return h.join('');
+}
+
+// ---------- TÍM – nové pohľady ----------
+function vTimSkills() {
+  const team = B().team.filter(m => m.active && m.role !== 'Consultant'), sk = B().skills || {}, h = [];
+  h.push(reqCard());
+  h.push('<div class="small muted" style="line-height:1.45">Ťukni na človeka a nastav úroveň a preferenciu pri každej pozícii. Generátor berie len <b style="color:#38BDF8">S</b> a <b style="color:#34D399">Z</b>. Vidia len admini.</div>');
+  h.push('<div class="card" style="padding:10px 10px 6px"><div class="mx" style="padding-bottom:6px;border-bottom:1px solid var(--line)"><span></span>' + POS.map(p => '<span class="mono" style="font-size:10px;font-weight:700;color:#8B9AB0;text-align:center">' + p.short.slice(0, 6).toUpperCase() + '</span>').join('') + '</div>' +
+    team.map(m => { const s = sk[m.name]; if (!s) return ''; return '<div class="mx" style="padding:5px 0;border-bottom:1px solid #121A26"><button data-a="skillEdit" data-n="' + esc(m.name) + '" style="border:none;background:transparent;text-align:left;padding:0;min-width:0" class="stack"><span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</span><span class="xs dim">' + (s.max ? 'max ' + s.max + '/' + (s.weeks || 4) + ' týž.' : '') + (s.both === false ? (s.max ? ' · ' : '') + '1 polovica' : '') + '</span></button>' +
+      POS.map(p => { const x = s[p.key]; return '<button class="cell l' + x.lvl + (x.pref === 'no' ? ' no' : '') + '" data-a="skillEdit" data-n="' + esc(m.name) + '" aria-label="' + esc(m.name + ' ' + p.name + ': ' + LV[x.lvl] + ', ' + PREF[x.pref][1]) + '">' + LVS[x.lvl] + (x.pref === 'main' ? '<span class="mk" style="color:#FACC15">★</span>' : x.pref === 'low' ? '<span class="mk" style="color:#8B9AB0">↓</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('') + '</div>');
+  h.push('<div class="grid2 xs mu2" style="gap:8px 12px"><span><b class="mono" style="color:#5B6B80">–</b>  neovláda</span><span><b class="mono" style="color:#F5A524">U</b>  učí sa</span><span><b class="mono" style="color:#38BDF8">S</b>  samostatne</span><span><b class="mono" style="color:#34D399">Z</b>  vie zaučiť</span><span><b style="color:#FACC15">★</b>  hlavná špecializácia</span><span><b>↓</b>  len v núdzi · <s>prečiarknuté</s> nechce</span></div>');
+  return '<div class="stack" style="gap:12px">' + h.join('') + '</div>';
+}
+const GUIDES = [{ key: 'appka', name: 'Ako na appku', tag: 'APPKA', plain: true }].concat(POS.map(p => ({ key: p.key, name: p.name, tag: p.tag })));
+const GK = {}; GUIDES.forEach(g => GK[g.key] = g);
+const isHead = (t) => /^#/.test(t), headTxt = (t) => t.replace(/^#+\s*/, '');
+function vTimGuides() {
+  const g = B().guides || {}, h = [];
+  S.openGuide = S.openGuide || {}; S.ticks = S.ticks || {};
+  h.push('<span class="small muted" style="line-height:1.45">Postupy a checklisty k pozíciám. Odškrtávanie je len pre teba na tomto zariadení.</span>');
+  GUIDES.forEach(p => {
+    const steps = g[p.key] || [], open = !!S.openGuide[p.key];
+    const n = steps.filter(isStep).length, ticked = p.plain ? 0 : steps.filter((t, i) => isStep(t) && S.ticks[p.key + i]).length;
+    const rows = () => guideRows(steps, { plain: p.plain, act: 'tick', pre: p.key, on: (i) => !!S.ticks[p.key + i] });
+    h.push('<div class="guide"><button data-a="guideOpen" data-v="' + p.key + '" style="width:100%;background:transparent;border:none;text-align:left;padding:14px;display:flex;align-items:center;gap:12px"><span class="mono" style="font-size:10px;font-weight:700;letter-spacing:.1em;color:' + (p.plain ? '#38BDF8' : '#8B9AB0') + ';width:52px">' + p.tag + '</span><span style="font-size:15px;font-weight:700;flex:1">' + p.name + '</span><span class="mono xs muted">' + (ticked ? ticked + '/' : '') + n + '</span>' + chev(open) + '</button>' +
+      (open ? '<div style="border-top:1px solid var(--line);padding:0 14px 12px">' + (steps.length ? rows() : '<div class="small muted" style="padding:10px 0">Zatiaľ bez krokov.</div>') +
+        '<div class="row" style="gap:14px;margin-top:8px">' + (ticked ? '<button class="link small" data-a="untick" data-v="' + p.key + '">Odškrtnúť všetko</button>' : '') + (canIdeas() ? '<button class="link small" data-a="guideEdit" data-v="' + p.key + '">Upraviť kroky</button>' : '') + '</div></div>' : '') + '</div>');
+  });
+  return '<div class="stack" style="gap:10px">' + h.join('') + '</div>';
+}
+function vTimTech() {
+  const all = B().tech || [], v = S.techView || 'mame', h = [];
+  const sum = (have) => all.filter(t => t.have === have).reduce((a, t) => a + (t.price || 0) * (t.qty || 1), 0);
+  const cnt = (have) => all.filter(t => t.have === have).reduce((a, t) => a + (have ? (t.qty || 1) : 1), 0);
+  h.push('<div class="grid2"><div class="stat"><span style="font-size:10px;font-weight:800;letter-spacing:.12em;color:#34D399">MÁME · ' + cnt(true) + ' KS</span><b style="font-size:20px">' + eur(sum(true)) + '</b></div>' +
+    '<div class="stat"><span style="font-size:10px;font-weight:800;letter-spacing:.12em;color:#FCD34D">CHCEME · ' + cnt(false) + ' POL.</span><b style="font-size:20px">' + eur(sum(false)) + '</b></div></div>');
+  h.push(chipRow([['mame', 'Máme'], ['chceme', 'Chceme kúpiť']], v, 'techView'));
+  const list = all.filter(t => t.have === (v === 'mame'));
+  h.push('<div class="card" style="padding:2px 14px">' + (list.length ? list.map(t => {
+    const inner = '<span class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(t.name) + '</span><span class="row" style="gap:8px"><span class="mono" style="font-size:9px;font-weight:700;letter-spacing:.1em;color:' + (/SVET/.test(t.type) ? '#FCD34D' : '#7DD3FC') + '">' + esc(t.type) + '</span>' + (t.note ? '<span class="xs dim">' + esc(t.note) + '</span>' : '') + '</span></span>' +
+      '<span class="stack" style="gap:2px;align-items:flex-end;flex-shrink:0"><span class="mono" style="font-size:13px;font-weight:700">' + (t.price != null ? eur(t.price * (t.qty || 1)) : '<span class="muted">cena ?</span>') + '</span><span class="xs muted">' + (t.qty ? t.qty + '×' : '–') + '</span></span>';
+    return isAdmin() ? '<button class="techrow" data-a="techEdit" data-id="' + t.id + '" style="width:100%;border-left:none;border-right:none;border-top:none;background:transparent;text-align:left">' + inner + '</button>' : '<div class="techrow">' + inner + '</div>';
+  }).join('') : '<div class="small muted" style="padding:14px 0">Prázdne.</div>') + '</div>');
+  return '<div class="stack" style="gap:12px">' + h.join('') + '</div>';
+}
+
+// ---------- panely navyše ----------
+Object.assign(SHEETS, {
+  install() {
+    const url = (B().cfg || {}).appUrl;
+    return '<div class="stack" style="gap:12px"><h3>Appka na plochu</h3>' +
+      '<div class="small mu2" style="line-height:1.6"><b style="color:#E6EDF5">Android (Chrome):</b> otvor odkaz nižšie → ⋮ → <b>Pridať na plochu</b> / <b>Inštalovať aplikáciu</b>.<br><b style="color:#E6EDF5">iPhone (Safari):</b> otvor odkaz → Zdieľať → <b>Pridať na plochu</b>.<br><br>V appke sa prihlásiš ešte raz kódom z e-mailu.</div>' +
+      '<a class="btn full" href="' + esc(url) + '" target="_blank" rel="noopener">Otvoriť appku</a><button class="btn sub full" data-a="closeSheet">Zavrieť</button></div>';
+  },
+  cal() {
+    const url = ME().cal, g = (B().cfg || {}).gcal, on = !!ME().gcal;
+    const webcal = url ? url.replace(/^https?:\/\//, 'webcal://') : '';
+    return '<div class="stack" style="gap:12px"><h3>Služby v kalendári</h3>' +
+      '<span class="lbl">GOOGLE KALENDÁR · ANDROID A GMAIL</span>' +
+      (g ? '<button class="tg" data-a="gcalToggle" data-v="' + (on ? '0' : '1') + '"><span class="t">Zapisovať moje služby do Google Kalendára<small>' + esc(ME().email) + '</small></span><span class="track' + (on ? ' on' : '') + '"></span></button>' +
+        '<span class="xs dim" style="line-height:1.5">Služby sa ti objavia do pár minút a pri zmene v rozpise sa samy upravia. Funguje, ak je tvoj e-mail v appke Google účet (Gmail). Ak sa neobjavia, v Google Kalendári skontroluj Nastavenia → Udalosti z pozvánok → <b>Pridávať pozvánky do kalendára: od všetkých</b>.</span>'
+        : '<span class="small muted" style="line-height:1.5">Admin ešte nezapol prepojenie s Google Kalendárom.</span>') +
+      '<span class="lbl" style="margin-top:6px">IPHONE / APPLE KALENDÁR · ODBER CEZ ODKAZ</span>' +
+      (url ? '<div class="copyrow"><input id="calUrl" class="inp" readonly value="' + esc(url) + '"><button class="btn ghost sm" style="height:46px" data-a="copy" data-src="calUrl">Kopírovať</button></div>' +
+        '<a class="btn ghost sm full" href="' + esc(webcal) + '" target="_blank" rel="noopener">Pridať do iPhone / Apple kalendára</a>' +
+        '<span class="xs dim" style="line-height:1.45">Alebo v iPhone Nastavenia → Kalendár → Účty → Pridať účet → Iné → Odoberaný kalendár a vlož odkaz. Funguje aj v Outlooku. Google Kalendár tento odkaz nenačíta – tam použi prepínač vyššie. Odkaz je len tvoj; ak by sa dostal k niekomu inému, vytvor nový.</span>' +
+        '<button class="btn sub full" data-a="calReset">Vytvoriť nový odkaz</button>'
+        : '<button class="btn ghost full" data-a="calGet">Získať odkaz na odber</button>') +
+      '<button class="btn sub full" data-a="closeSheet">Zavrieť</button></div>';
+  },
+  draft() {
+    const d = B().draft;
+    if (!d) return '<div class="stack" style="gap:12px"><h3>Návrh</h3><div class="small muted">Návrh už neexistuje.</div><button class="btn sub full" data-a="closeSheet">Zavrieť</button></div>';
+    const groups = {};
+    d.items.forEach(it => {
+      const [date, half, pos] = it.key.split('|'), id = date + '|' + it.name + '|' + pos;
+      const g = groups[id] = groups[id] || { date, name: it.name, pos, hs: [], keys: [], why: it.why };
+      g.hs.push(half); g.keys.push(it.key);
+    });
+    const byDate = {};
+    Object.keys(groups).forEach(id => { const g = groups[id]; (byDate[g.date] = byDate[g.date] || []).push(g); });
+    const miss = {}; d.missing.forEach(m => miss[m.date] = m.miss);
+    const dates = Object.keys(Object.assign({}, byDate, miss)).sort();
+    return '<div class="stack" style="gap:6px"><h3>Návrh rozpisu</h3><span class="small muted">' + d.items.length + ' miest · ťukni na × pri tom, čo nechceš</span></div>' +
+      dates.map(dt => '<div style="margin-top:14px"><div class="lbl" style="margin-bottom:4px">' + dayN(dt).toUpperCase() + ' ' + dds(dt) + '</div>' +
+        (byDate[dt] || []).sort((a, b) => POS.findIndex(p => p.key === a.pos) - POS.findIndex(p => p.key === b.pos)).map(g => '<div class="draftline"><span style="width:96px;font-size:13px;color:#A9B6C8;flex-shrink:0">' + PK[g.pos].short + (PK[g.pos].once ? '' : ' ' + g.hs.sort().join('+') + '.') + '</span><span class="stack" style="gap:1px;flex:1;min-width:0"><b style="font-size:14px">' + esc(g.name) + '</b><span class="xs muted">' + esc(g.why) + '</span></span><button class="x" data-a="draftRm" data-keys="' + esc(g.keys.join(',')) + '" aria-label="Odstrániť">×</button></div>').join('') +
+        (miss[dt] ? '<div class="xs" style="color:#F87171;padding:6px 0">Chýba (nikto vhodný): ' + esc(miss[dt].join(', ')) + '</div>' : '') + '</div>').join('') +
+      '<div class="grid2" style="margin-top:16px"><button class="btn" data-a="draftPublish">Zverejniť</button><button class="btn sub" data-a="closeSheet">Zavrieť</button></div>';
+  },
+  goal(sh) {
+    const g = sh.id ? goalOf(sh.id) || {} : { hz: S.hz || 'kratko', prio: 2, status: 'Plánované' };
+    const hz = fval('gHz', g.hz), prio = +fval('gPrio', g.prio), st = fval('gStatus', g.status);
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.id ? 'Upraviť cieľ' : 'Nový cieľ') + '</h3>' +
+      segRow([['kratko', 'Krátkodobý'], ['dlho', 'Dlhodobý']], hz, 'fsetHz') +
+      '<label class="fld">Názov<input id="gTitle" class="inp" maxlength="140" value="' + esc(fval('gTitle', g.title || '')) + '" data-k="gTitle"></label>' +
+      '<label class="fld">Popis (nepovinné)<textarea id="gDesc" class="inp" rows="2" data-k="gDesc">' + esc(fval('gDesc', g.desc || '')) + '</textarea></label>' +
+      '<div class="fld"><span>Priorita</span><div class="chips">' + [1, 2, 3, 4].map(p => '<button class="chipbtn' + (prio === p ? ' on' : '') + '" data-a="fnum" data-k="gPrio" data-v="' + p + '">P' + p + '</button>').join('') + '</div></div>' +
+      '<div class="fld"><span>Stav</span>' + segRow([['Plánované', 'Plánované'], ['Prebieha', 'Prebieha'], ['Hotovo', 'Hotovo']], st, 'fsetStatus') + '</div>' +
+      '<button class="btn full" data-a="goalSave">' + (sh.id ? 'Uložiť' : 'Pridať cieľ') + '</button>' + (sh.id ? '<button class="btn danger full" data-a="goalDel">Zmazať cieľ</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  addTask(sh) {
+    const g = goalOf(sh.id) || {}, free = (B().ideas || []).filter(t => !t.goal && !t.done);
+    return '<div class="stack" style="gap:12px"><div class="stack" style="gap:4px"><h3>Úloha k cieľu</h3><span class="small muted">' + esc(g.title || '') + '</span></div>' +
+      '<label class="fld">Nová úloha<textarea id="tNew" class="inp" rows="2" data-k="tNew">' + esc(fval('tNew', '')) + '</textarea></label><button class="btn full" data-a="newTask">Pridať</button>' +
+      (free.length ? '<span class="lbl" style="margin-top:6px">ALEBO PRIRAĎ VOĽNÝ NÁPAD</span><div>' + free.map(t => '<button class="opt" data-a="linkTask" data-id="' + esc(t.id) + '"><span class="t"><b style="font-size:14px;font-weight:500">' + esc(t.text) + '</b><small>' + esc(t.author) + (t.prio ? ' · P' + t.prio : '') + '</small></span><span style="color:#38BDF8;font-weight:800">+</span></button>').join('') + '</div>' : '') +
+      '<button class="btn sub full" data-a="closeSheet">Zavrieť</button></div>';
+  },
+  idea(sh) {
+    const t = sh.id ? (B().ideas || []).find(x => x.id === sh.id) || {} : {};
+    const prio = +fval('iPrio', t.prio || 0), goal = fval('iGoal', t.goal || ''), tag = fval('iTag', t.tag || '');
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.id ? 'Upraviť' : 'Nový nápad / úloha') + '</h3>' +
+      '<label class="fld">Text<textarea id="iText" class="inp" rows="3" data-k="iText">' + esc(fval('iText', t.text || '')) + '</textarea></label>' +
+      '<div class="fld"><span>Priorita</span><div class="chips">' + [0, 1, 2, 3, 4].map(p => '<button class="chipbtn' + (prio === p ? ' on' : '') + '" data-a="fnum" data-k="iPrio" data-v="' + p + '">' + (p ? 'P' + p : 'bez') + '</button>').join('') + '</div></div>' +
+      '<label class="fld">Cieľ<select id="iGoal" class="inp" data-k="iGoal"><option value="">– voľný nápad –</option>' + (B().goals || []).map(g => '<option value="' + esc(g.id) + '"' + (goal === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select></label>' +
+      '<div class="grid2"><label class="fld">Tag<input id="iTag" class="inp" maxlength="30" value="' + esc(tag) + '" data-k="iTag" placeholder="napr. rebranding"></label><label class="fld">Poznámka<input id="iNote" class="inp" maxlength="300" value="' + esc(fval('iNote', t.note || '')) + '" data-k="iNote"></label></div>' +
+      '<button class="btn full" data-a="ideaSave">' + (sh.id ? 'Uložiť' : 'Pridať') + '</button>' + (sh.id ? '<button class="btn danger full" data-a="ideaDel">Zmazať</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  skill(sh) {
+    const s = S.f.sk, team = B().team.filter(m => m.active && m.name !== sh.name);
+    return '<div class="stack" style="gap:10px"><h3>' + esc(sh.name) + ' · zručnosti</h3>' +
+      POS.map(p => '<div class="stack" style="gap:6px;padding:8px 0;border-bottom:1px solid var(--line2)"><span style="font-size:14px;font-weight:700">' + p.name + '</span>' +
+        '<div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + LV.map((l, i) => '<button class="' + (s[p.key].lvl === i ? 'on' : '') + '" style="font-size:12px" data-a="skSet" data-pos="' + p.key + '" data-lvl="' + i + '">' + l + '</button>').join('') + '</div>' +
+        '<div class="pref">' + PREF_ORDER.map(k => '<button class="' + (s[p.key].pref === k ? 'on ' + k : '') + '" style="width:auto;flex:1;font-size:12px" data-a="skSet" data-pos="' + p.key + '" data-pref="' + k + '">' + PREF[k][0] + ' ' + PREF[k][1] + '</button>').join('') + '</div></div>').join('') +
+      limPicker('skLim', s.max, s.weeks) +
+      '<label class="fld">Rád slúži s<select class="inp" data-k="skPair"><option value="">–</option>' + team.map(m => '<option' + (fval('skPair', s.pair || '') === m.name ? ' selected' : '') + '>' + esc(m.name) + '</option>').join('') + '</select></label>' +
+      '<button class="tg" data-a="fset" data-k="skBoth" data-v="' + (fval('skBoth', s.both !== false) ? '0' : '1') + '"><span class="t">Môže obe polovice<small>generátor ho dá na celú bohoslužbu</small></span><span class="track' + (fval('skBoth', s.both !== false) ? ' on' : '') + '"></span></button>' +
+      '<button class="btn full" data-a="skillSave">Uložiť</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  guide(sh) {
+    const steps = (B().guides || {})[sh.pos] || [];
+    return '<div class="stack" style="gap:12px"><h3>Návod · ' + GK[sh.pos].name + '</h3><label class="fld">Jeden krok na riadok · riadok začínajúci # je nadpis sekcie<textarea id="gText" class="inp" rows="14" data-k="guideText">' + esc(fval('guideText', steps.join('\n'))) + '</textarea></label>' +
+      '<input id="photoIn" type="file" accept="image/*" style="display:none"><button class="btn ghost full" data-a="photoAdd"' + (S.photoBusy ? ' disabled' : '') + '>' + (S.photoBusy ? 'Nahrávam fotku…' : '📷 Pridať fotku') + '</button>' +
+      '<span class="xs dim" style="line-height:1.45">Fotka sa pridá ako riadok [foto:…] na koniec – presuň ho pod krok, ku ktorému patrí. Fotky sa ukladajú na Disk správcu (STREAM – fotky k návodom).</span>' +
+      '<button class="btn full" data-a="guideSave">Uložiť</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  tech(sh) {
+    const t = sh.id ? (B().tech || []).find(x => x.id === sh.id) || {} : { type: 'VIDEO', have: S.techView !== 'chceme', qty: 1 };
+    const type = fval('tType', t.type || 'VIDEO'), have = fval('tHave', !!t.have);
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.id ? 'Upraviť položku' : 'Nová položka') + '</h3>' +
+      '<label class="fld">Názov<input id="tName" class="inp" maxlength="160" value="' + esc(fval('tName', t.name || '')) + '" data-k="tName"></label>' +
+      '<div class="chips">' + ['VIDEO', 'SVETLÁ', 'ZVUK', 'INÉ'].map(x => '<button class="chipbtn' + (type === x ? ' on' : '') + '" data-a="fset" data-k="tType" data-v="' + x + '">' + x + '</button>').join('') + '</div>' +
+      '<div class="grid2"><label class="fld">Cena za kus (€)<input id="tPrice" class="inp mono" inputmode="decimal" value="' + esc(fval('tPrice', t.price != null ? t.price : '')) + '" data-k="tPrice"></label><label class="fld">Počet ks<input id="tQty" class="inp mono" inputmode="numeric" value="' + esc(fval('tQty', t.qty != null ? t.qty : '')) + '" data-k="tQty"></label></div>' +
+      '<label class="fld">Poznámka<input id="tNote" class="inp" value="' + esc(fval('tNote', t.note || '')) + '" data-k="tNote"></label>' +
+      segRow([['1', 'Máme'], ['0', 'Chceme kúpiť']], have ? '1' : '0', 'fsetHave') +
+      '<button class="btn full" data-a="techSave">' + (sh.id ? 'Uložiť' : 'Pridať') + '</button>' + (sh.id ? '<button class="btn danger full" data-a="techDel">Zmazať</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  }
+});
+
+// ---------- akcie navyše ----------
+function copyText(id) {
+  const i = document.getElementById(id); if (!i) return;
+  const fallback = () => { i.focus(); i.select(); try { document.execCommand('copy') ? toast('Skopírované ✓') : toast('Označ text a skopíruj ručne', 'warn'); } catch (e) { toast('Označ text a skopíruj ručne', 'warn'); } };
+  try { navigator.clipboard.writeText(i.value).then(() => toast('Skopírované ✓'), fallback); } catch (e) { fallback(); }
+}
+Object.assign(A, {
+  cView(d) { S.cView = d.v; render(); },
+  hz(d) { S.hz = d.v; render(); },
+  iFilter(d) { S.iFilter = d.v; render(); },
+  techView(d) { S.techView = d.v; render(); },
+  genMonths(d) { S.genMonths = +d.v; render(); },
+  goalOpen(d) { S.openGoals = S.openGoals || {}; S.openGoals[d.id] = !S.openGoals[d.id]; render(); },
+  guideOpen(d) { S.openGuide = S.openGuide || {}; S.openGuide[d.v] = !S.openGuide[d.v]; render(); },
+  tick(d) { S.ticks = S.ticks || {}; S.ticks[d.v] = !S.ticks[d.v]; render(); },
+  untick(d) { Object.keys(S.ticks || {}).forEach(k => { if (k.indexOf(d.v) === 0) delete S.ticks[k]; }); render(); },
+  hideInstall() { ls.set('st_noinstall', '1'); render(); },
+  installHow() { openSheet('install'); },
+  pushGuide() { S.pushOpen = !S.pushOpen; render(); },
+  hidePush() { ls.set('st_nogmail', '1'); render(); },
+  goNotif() { A.tab({ t: 'ja' }); setTimeout(() => { const el = [...document.querySelectorAll('h2')].find(x => /Upozornenia/.test(x.textContent)); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 50); },
+  fsetHz(d) { S.f.gHz = d.v; render(); },
+  fsetStatus(d) { S.f.gStatus = d.v; render(); },
+  fsetHave(d) { S.f.tHave = d.v === '1'; render(); },
+  copy(d) { copyText(d.src); },
+  fnum(d) { S.f[d.k] = +d.v; render(); },
+
+  reqDecide(d) {
+    const ok = d.ok === '1';
+    call('requestDecide', { id: d.id, ok }, { local: (b) => { const r = b.requests.find(x => x.id === d.id); b.requests = b.requests.filter(x => x.id !== d.id); if (ok && r && b.skills && b.skills[r.name]) { if (r.pos === 'limit') { const l = parseLimC(r.pref); b.skills[r.name].max = l[0]; b.skills[r.name].weeks = l[1]; } else b.skills[r.name][r.pos].pref = r.pref; } } });
+  },
+  prefReq(d) {
+    const sk = mySk(), cur = sk && sk[d.pos].pref, pend = ((B().requests || []).find(r => r.name === ME().name && r.pos === d.pos) || {}).pref;
+    if (d.p === pend) return;
+    call('prefRequest', { pos: d.pos, pref: d.p }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === d.pos)); if (d.p !== cur) b.requests.push({ id: 'tmp', name: ME().name, pos: d.pos, pref: d.p }); } });
+    void cur;
+  },
+  skillEdit(d) {
+    const s = (B().skills || {})[d.n]; if (!s) return;
+    clearF('sk'); S.f.sk = JSON.parse(JSON.stringify(s)); openSheet('skill', { name: d.n });
+  },
+  skSet(d) { const x = S.f.sk[d.pos]; if (d.lvl != null) x.lvl = +d.lvl; if (d.pref) x.pref = d.pref; render(); },
+  skillSave() {
+    const s = S.f.sk, skills = {}; POS.forEach(p => skills[p.key] = s[p.key]);
+    const lv = limVal('skLim', s.max, s.weeks);
+    const p = { name: S.sheet.name, skills, max: lv[0], weeks: lv[1] || 4, both: fval('skBoth', s.both !== false), pair: fval('skPair', s.pair || '') };
+    clearF('sk');
+    call('skillSave', p, { local: (b) => { b.skills[p.name] = Object.assign({}, skills, { max: p.max, weeks: p.weeks, both: p.both, pair: p.pair }); } });
+  },
+
+  generate() { call('generate', { months: S.genMonths || 2 }).then(r => { if (r && B().draft && B().draft.items.length) openSheet('draft'); }); },
+  draftShow() { openSheet('draft'); },
+  draftRm(d) { const keys = d.keys.split(','); call('draftRemove', { keys }, { closeSheet: false, local: (b) => { if (b.draft) b.draft.items = b.draft.items.filter(x => keys.indexOf(x.key) < 0); } }); },
+  draftPublish() {
+    const d = B().draft; if (!d) return;
+    ask('Zverejniť návrh?', 'Do rozpisu sa zapíše <b>' + d.items.length + ' miest</b>. Miesta, ktoré sa medzičasom obsadili, sa preskočia. Ľudia dostanú e-mail so svojimi službami.', 'Zverejniť', () => call('draftPublish'));
+  },
+  draftDiscard() { ask('Zahodiť návrh?', 'Rozpis ostane bez zmeny.', 'Zahodiť', () => call('draftDiscard', {}, { local: (b) => { b.draft = null; } }), true); },
+
+  goalEdit(d) { clearF('g'); openSheet('goal', { id: d.id || '' }); },
+  goalSave() {
+    const sh = S.sheet, g = sh.id ? goalOf(sh.id) || {} : { hz: S.hz || 'kratko', prio: 2, status: 'Plánované' };
+    const p = { id: sh.id, hz: fval('gHz', g.hz), prio: +fval('gPrio', g.prio), title: fval('gTitle', g.title || ''), desc: fval('gDesc', g.desc || ''), status: fval('gStatus', g.status) };
+    if (!String(p.title).trim()) return toast('Doplň názov.', 'warn');
+    clearF('g'); S.hz = p.hz;
+    call('goalSave', p, { local: (b) => upsert(b.goals, 'id', p.id || '-', { id: p.id || tmpId(), hz: p.hz, prio: p.prio, title: p.title, desc: p.desc, status: p.status }) });
+  },
+  goalDel() { const id = S.sheet.id; ask('Zmazať cieľ?', 'Úlohy ostanú v Nápadoch ako voľné.', 'Zmazať', () => call('goalDelete', { id }, { local: (b) => { b.goals = b.goals.filter(x => x.id !== id); b.ideas.forEach(t => { if (t.goal === id) t.goal = ''; }); } }), true); },
+  goalDone(d) { const g = goalOf(d.id); call('goalSave', Object.assign({}, g, { status: 'Hotovo' }), { local: () => { g.status = 'Hotovo'; } }); },
+  addTask(d) { clearF('t'); openSheet('addTask', { id: d.id }); },
+  newTask() {
+    const text = (S.f.tNew || '').trim(); if (!text) return toast('Napíš úlohu.', 'warn');
+    const goal = S.sheet.id; delete S.f.tNew;
+    call('ideaSave', { text, goal }, { closeSheet: false, local: (b) => b.ideas.push({ id: tmpId(), text, prio: 0, done: false, author: ME().name, note: '', goal, tag: '' }) });
+  },
+  linkTask(d) { const t = (B().ideas || []).find(x => x.id === d.id), goal = S.sheet.id; call('ideaSave', Object.assign({}, t, { goal }), { closeSheet: false, local: () => { t.goal = goal; } }); },
+  ideaEdit(d) { clearF('i'); openSheet('idea', { id: d.id || '' }); },
+  ideaSave() {
+    const sh = S.sheet, t = sh.id ? (B().ideas || []).find(x => x.id === sh.id) || {} : {};
+    const p = { id: sh.id, text: fval('iText', t.text || ''), prio: +fval('iPrio', t.prio || 0), goal: fval('iGoal', t.goal || ''), tag: fval('iTag', t.tag || ''), note: fval('iNote', t.note || '') };
+    if (!String(p.text).trim()) return toast('Doplň text.', 'warn');
+    clearF('i');
+    call('ideaSave', p, { local: (b) => upsert(b.ideas, 'id', p.id || '-', Object.assign({ id: p.id || tmpId(), done: false, author: ME().name }, p, { id: p.id || tmpId() })) });
+  },
+  ideaDel() { const id = S.sheet.id; ask('Zmazať?', 'Položka zmizne z Nápadov aj z tabuľky.', 'Zmazať', () => call('ideaDelete', { id }, { local: (b) => { b.ideas = b.ideas.filter(x => x.id !== id); } }), true); },
+  async ideaToggle(d) {
+    const t = (B().ideas || []).find(x => x.id === d.id);
+    const r = await call('ideaToggle', { id: d.id }, { closeSheet: false, local: (b) => { const x = b.ideas.find(y => y.id === d.id); if (x) x.done = !x.done; } });
+    if (r && t && !t.done && t.goal && isAdmin()) {
+      const g = goalOf(t.goal), tasks = (B().ideas || []).filter(x => x.goal === t.goal);
+      if (g && g.status !== 'Hotovo' && tasks.length && tasks.every(x => x.done))
+        ask('Všetky úlohy sú hotové 🎉', 'Označiť cieľ <b>' + esc(g.title) + '</b> ako hotový?', 'Áno, hotovo', () => call('goalSave', Object.assign({}, g, { status: 'Hotovo' })));
+    }
+  },
+
+  guideEdit(d) { delete S.f.guideText; openSheet('guide', { pos: d.v }); },
+  guideSave() {
+    const pos = S.sheet.pos, text = fval('guideText', ((B().guides || {})[pos] || []).join('\n')); delete S.f.guideText;
+    call('guideSave', { pos, text }, { local: (b) => { b.guides[pos] = text.split('\n').map(x => x.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean); } });
+  },
+  techEdit(d) { clearF('t'); openSheet('tech', { id: d.id ? +d.id : 0 }); },
+  techSave() {
+    const sh = S.sheet, t = sh.id ? (B().tech || []).find(x => x.id === sh.id) || {} : { type: 'VIDEO', have: S.techView !== 'chceme', qty: 1 };
+    const p = { id: sh.id || '', orig: t.name, name: fval('tName', t.name || ''), type: fval('tType', t.type || 'VIDEO'), price: fval('tPrice', t.price != null ? t.price : ''), qty: fval('tQty', t.qty != null ? t.qty : ''), have: fval('tHave', !!t.have), note: fval('tNote', t.note || '') };
+    if (!String(p.name).trim()) return toast('Doplň názov.', 'warn');
+    clearF('t');
+    const num = (x) => x === '' || x == null ? null : Number(String(x).replace(',', '.'));
+    call('techSave', p, { local: (b) => upsert(b.tech, 'id', p.id || -1, { id: p.id || -Date.now(), name: p.name, type: String(p.type).toUpperCase(), price: num(p.price), qty: num(p.qty), have: !!p.have, note: p.note }) });
+  },
+  techDel() { const t = (B().tech || []).find(x => x.id === S.sheet.id); ask('Zmazať položku?', esc(t ? t.name : ''), 'Zmazať', () => call('techDelete', { id: t.id, orig: t.name }, { local: (b) => { b.tech = b.tech.filter(x => x.id !== t.id); } }), true); },
+
+  report() {
+    const text = (S.f.report || '').trim(); if (text.length < 3) return toast('Popíš, čo nefungovalo.', 'warn');
+    delete S.f.report;
+    call('report', { text }, { local: (b) => b.ideas.unshift({ id: tmpId(), text, prio: 1, done: false, author: ME().name, note: '', goal: '', tag: 'Feedback' }) });
+  },
+  calOpen() { openSheet('cal'); },
+  async calGet() { const r = await call('calLink', {}, { closeSheet: false }); if (r) openSheet('cal'); },
+  gcalToggle(d) { const on = d.v === '1'; call('gcalSet', { on }, { closeSheet: false, local: (b) => { b.me.gcal = on; } }); render(); },
+  calReset() { ask('Nový odkaz na kalendár?', 'Starý odkaz prestane fungovať – v kalendári ho budeš musieť nahradiť novým.', 'Vytvoriť nový', async () => { const r = await call('calLink', { reset: true }); if (r) openSheet('cal'); }, true); }
+});
+
+// =====================================================================
+// ============================== FÁZA 4 ===============================
+// =====================================================================
+const pad2 = (n) => String(n).padStart(2, '0');
+const openOk = (date) => { const c = B().cfg || {}; return isAdmin() || !c.openUntil || date <= c.openUntil; };
+function openFromC(date) { const n = (B().cfg || {}).openWeeks || 0, d = dOf(date); return addD(addD(date, (7 - d.getDay()) % 7), -n * 7 + 1); }
+function streamTitle(s) {
+  const a = [s.tema, s.recnik].map(x => String(x || '').trim()).filter(Boolean).join(' - '), d = dOf(s.date);
+  return (a ? a + ' | ' : '') + ((B().cfg || {}).streamOrg || 'Centrum kresťanov Martin') + ' | ' + dayN(s.date) + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+}
+
+// ---------- návody: spoločné vykresľovanie (nadpisy, fotky, odškrtávanie) ----------
+const PHOTO_RE = /^\[foto:([\w-]+)\]$/;
+const photoUrl = (id, w) => 'https://lh3.googleusercontent.com/d/' + id + '=w' + (w || 900);
+const isStep = (t) => !isHead(t) && !PHOTO_RE.test(t);
+function guideRows(steps, o) {
+  return steps.map((t, i) => {
+    if (isHead(t)) return '<div class="mono" style="font-size:10px;font-weight:800;letter-spacing:.12em;color:#38BDF8;text-transform:uppercase;padding:14px 0 4px">' + esc(headTxt(t)) + '</div>';
+    const ph = t.match(PHOTO_RE);
+    if (ph) return '<button class="gph" data-a="photo" data-id="' + ph[1] + '" aria-label="Zväčšiť fotku"><img src="' + photoUrl(ph[1]) + '" loading="lazy" alt="Fotka k návodu" onerror="this.onerror=null;this.src=\'https://drive.google.com/thumbnail?id=' + ph[1] + '&sz=w900\'"></button>';
+    if (o.plain) return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #121A26"><span style="color:#38BDF8;flex-shrink:0">•</span><span style="font-size:14px;line-height:1.45">' + esc(t) + '</span></div>';
+    const on = o.on(i);
+    return '<button class="task" data-a="' + o.act + '" data-v="' + o.pre + i + '" style="width:100%;border-left:none;border-right:none;border-top:none;background:transparent;text-align:left"><span class="cb' + (on ? ' on' : '') + '">✓</span><span style="font-size:14px;line-height:1.4;' + (on ? 'color:#6B7A8F;text-decoration:line-through' : '') + '">' + esc(t) + '</span></button>';
+  }).join('');
+}
+
+// ---------- nástenka: dnešný checklist ----------
+function ckStore() { let c = null; try { c = JSON.parse(ls.get('st_ck') || 'null'); } catch (e) { /* nič */ } if (!c || c.date !== B().today) c = { date: B().today, t: {} }; return c; }
+function vTodayCheck() {
+  const today = B().today, gs = myGroups().filter(g => g.s.date === today);
+  if (!gs.length) return '';
+  const ck = ckStore(), g = B().guides || {};
+  return gs.map(gr => {
+    const steps = g[gr.pos] || [], n = steps.filter(isStep).length, done = steps.filter((t, i) => isStep(t) && ck.t[gr.pos + i]).length;
+    const open = !(S.ckClosed || {})[gr.pos];
+    return '<div class="card" style="border-color:#1E4A6B;overflow:hidden"><button data-a="ckOpen" data-v="' + gr.pos + '" style="width:100%;background:transparent;border:none;text-align:left;padding:14px;display:flex;align-items:center;gap:12px">' +
+      '<span class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#38BDF8">DNES SLÚŽIŠ · CHECKLIST</span><span style="font-size:16px;font-weight:700">' + esc(PK[gr.pos].name) + (gr.train ? ' <span class="xs" style="color:#C4B5FD">· zaúčanie</span>' : '') + '</span><span class="small muted">' + esc(partText(gr)) + '</span></span>' +
+      '<span class="mono small" style="font-weight:700;color:' + (n && done === n ? '#34D399' : '#8B9AB0') + '">' + done + '/' + n + '</span>' + chev(open) + '</button>' +
+      (open ? '<div style="border-top:1px solid var(--line);padding:0 14px 12px">' + (steps.length ? guideRows(steps, { act: 'ckTick', pre: gr.pos, on: (i) => !!ck.t[gr.pos + i] }) : '<div class="small muted" style="padding:10px 0">K tejto pozícii zatiaľ nie je návod.</div>') +
+        (done ? '<button class="link small" style="margin-top:8px" data-a="ckReset" data-v="' + gr.pos + '">Odškrtnúť všetko</button>' : '') + '</div>' : '') + '</div>';
+  }).join('');
+}
+
+// ---------- nástenka: názov streamu ----------
+function vStreamCard() {
+  const s = B().services[0]; if (!s) return '';
+  const me = ME().name, strih = s.slots['1|strih'] === me || s.slots['2|strih'] === me;
+  if (!isAdmin() && !strih) return '';
+  return '<div class="card pad stack" style="gap:10px"><div class="between"><span style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#F87171">● NÁZOV STREAMU</span><span class="mono xs muted">' + dayA(s.date) + ' ' + dd(s.date) + '</span></div>' +
+    '<textarea id="streamT" class="inp" rows="2" style="font-size:14px;resize:none;line-height:1.4" readonly aria-label="Názov streamu">' + esc(streamTitle(s)) + '</textarea>' +
+    (!s.tema && !s.recnik ? '<span class="xs dim" style="line-height:1.45">Tému a rečníka zatiaľ nepoznáme – keď ich budeš vedieť, doplň ich.</span>' : '') +
+    '<div class="grid2"><button class="btn sm" style="height:40px" data-a="copy" data-src="streamT">Kopírovať</button><button class="btn ghost sm" style="height:40px" data-a="streamEdit" data-d="' + s.date + '">Téma a rečník</button></div></div>';
+}
+
+// ---------- nástenka: spätná väzba ----------
+function fbSkipList() { try { return JSON.parse(ls.get('st_fbskip') || '[]'); } catch (e) { return []; } }
+function fbPending() {
+  const skip = fbSkipList(), now = new Date();
+  return (B().fbAsk || []).filter(f => {
+    if (skip.indexOf(f.date) >= 0) return false;
+    if (f.date < B().today) return true;
+    const m = String(f.end || '11:10').match(/(\d{1,2}):(\d{2})/), end = dOf(f.date);
+    end.setHours(m ? +m[1] : 11, (m ? +m[2] : 10) + 80);
+    return now >= end;
+  });
+}
+const FB_EMO = ['😣', '😕', '😐', '🙂', '🤩'];
+function vFeedback() {
+  const f = fbPending()[0]; if (!f) return '';
+  const r = S.f.fbR || 0, tags = S.f.fbT || [];
+  return '<div class="card pad stack" style="gap:12px;border-color:#3B2F6B"><div class="stack" style="gap:2px"><span style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#C4B5FD">AKO TO IŠLO?</span><span style="font-size:15px;font-weight:700">' + dayN(f.date) + ' ' + dds(f.date) + '</span><span class="small muted">' + esc(f.pos) + '</span></div>' +
+    '<div class="fbr">' + FB_EMO.map((e, i) => '<button class="' + (r === i + 1 ? 'on' : '') + '" data-a="fbRate" data-v="' + (i + 1) + '" aria-label="Hodnotenie ' + (i + 1) + ' z 5"><span>' + e + '</span><b>' + (i + 1) + '</b></button>').join('') + '</div>' +
+    (r ? '<span class="lbl">' + (r <= 3 ? 'ČO BY SA DALO ZLEPŠIŤ?' : 'MALO BY SA NIEČO ZLEPŠIŤ? (NEPOVINNÉ)') + '</span><div class="chips">' + (B().fbTags || []).map(t => '<button class="chipbtn' + (tags.indexOf(t) >= 0 ? ' on' : '') + '" data-a="fbTag" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' +
+      '<textarea id="fbNote" class="inp" rows="2" data-k="fbNote" placeholder="Poznámka (nepovinné) – čo fungovalo, čo nie…">' + esc(S.f.fbNote || '') + '</textarea>' : '') +
+    '<div class="grid2"><button class="btn sm" style="height:40px" data-a="fbSend" data-d="' + f.date + '"' + (r ? '' : ' disabled') + '>Odoslať</button><button class="btn sub sm" style="height:40px" data-a="fbSkip" data-d="' + f.date + '">Preskočiť</button></div></div>';
+}
+
+// ---------- tím: štatistiky (admin) ----------
+function statsLoad(force) {
+  const m = S.statsM == null ? 3 : S.statsM;
+  if (!force && S.stats && S.stats.m === m) return;
+  if (S.statsLoading === m) return;
+  S.statsLoading = m;
+  api('stats', { months: m }).then(d => { S.stats = { m, d }; }).catch(e => toast(e.message, 'err')).then(() => { S.statsLoading = null; render(); });
+}
+const ago = (iso) => { const n = -daysTo(iso); return n <= 0 ? 'dnes' : n === 1 ? 'včera' : 'pred ' + n + ' d'; };
+const barH = (pct, color) => '<span class="sbar"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%;background:' + (color || 'var(--acc)') + '"></i></span>';
+function vTimStats() {
+  const m = S.statsM == null ? 3 : S.statsM, h = [];
+  h.push(chipRow([['1', '1 mesiac'], ['3', '3 mesiace'], ['12', '12 mesiacov'], ['0', 'Všetko']], String(m), 'statsPeriod', true));
+  if (!S.stats || S.stats.m !== m) { setTimeout(() => statsLoad(), 0); return h.join('') + '<div class="empty">Načítavam štatistiky…</div>'; }
+  const d = S.stats.d, act = d.people.filter(p => p.active), served = act.filter(p => p.days || p.train).length;
+  h.push('<span class="xs dim">' + (d.from ? 'Od ' + ddy(d.from) + ' do dnes' : 'Zatiaľ bez odslúžených bohoslužieb') + ' · len odslúžené bohoslužby</span>');
+  h.push('<div class="grid2"><div class="stat"><b>' + d.services + '</b><span>bohoslužieb</span></div><div class="stat"><b>' + d.fill + '<small style="font-size:14px">%</small></b><span>obsadených miest</span></div>' +
+    '<div class="stat"><b>' + served + '<small style="font-size:14px;color:#5B6B80">/' + act.length + '</small></b><span>ľudí slúžilo</span></div><div class="stat"><b style="color:#C4B5FD">' + (d.fb != null ? d.fb : '–') + '</b><span>spätná väzba · ' + d.fbN + '×</span></div></div>');
+
+  // pozor
+  const avg = act.length ? act.reduce((a, p) => a + p.days, 0) / act.length : 0;
+  const long = act.filter(p => !p.next && (!p.last || -daysTo(p.last) > 60)), heavy = avg ? act.filter(p => p.days >= 3 && p.days > avg * 1.6) : [];
+  const weak = d.pos.filter(p => p.can <= 2);
+  if (long.length || heavy.length || weak.length) h.push('<div class="card pad stack" style="gap:8px;border-color:#5A3A1A"><span style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#FBBF24">NA ČO SI DAŤ POZOR</span>' +
+    (long.length ? '<span class="small" style="line-height:1.45"><b>Dlho neslúžili</b> (60+ dní, nič naplánované): ' + long.map(p => esc(p.name)).join(', ') + '</span>' : '') +
+    (heavy.length ? '<span class="small" style="line-height:1.45"><b>Veľa služieb</b> (nad priemer ' + (Math.round(avg * 10) / 10) + '): ' + heavy.map(p => esc(p.name) + ' ' + p.days).join(', ') + '</span>' : '') +
+    (weak.length ? '<span class="small" style="line-height:1.45"><b>Slabá zastupiteľnosť</b> (max 2 ľudia samostatne): ' + weak.map(p => esc(PK[p.key].name) + ' ' + p.can).join(', ') + '</span>' : '') + '</div>');
+
+  // najbližšie týždne
+  if (d.upcoming.length) h.push('<span class="lbl">NAJBLIŽŠIE BOHOSLUŽBY · OBSADENOSŤ</span><div class="card" style="padding:6px 14px">' + d.upcoming.map(u => {
+    const pct = u.total ? Math.round(u.filled / u.total * 100) : 0, col = u.filled === u.total ? '#34D399' : u.miss ? '#F87171' : '#C9A227';
+    return '<button class="srow" data-a="goDate" data-d="' + u.date + '"><span class="mono xs" style="width:76px;flex-shrink:0;text-align:left;color:var(--mu2);white-space:nowrap">' + dayA(u.date) + ' ' + dd(u.date) + '</span>' + barH(pct, col) + '<span class="mono xs" style="width:70px;text-align:right;flex-shrink:0;color:' + (u.miss ? '#F87171' : 'var(--mu2)') + '">' + u.filled + '/' + u.total + (u.miss ? ' · −' + u.miss : '') + '</span></button>';
+  }).join('') + '</div>');
+
+  // ľudia
+  const sort = S.statsSort || 'days', ppl = d.people.slice().sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name, 'sk') : sort === 'last' ? (a.last || '0') < (b.last || '0') ? -1 : 1 : (b.days + b.train) - (a.days + a.train) || a.name.localeCompare(b.name, 'sk'));
+  const max = Math.max.apply(null, ppl.map(p => p.days + p.train).concat([1]));
+  h.push('<div class="between"><span class="lbl">ĽUDIA</span>' + chipRow([['days', 'Počet'], ['last', 'Najdlhšie'], ['name', 'Meno']], sort, 'statsSort') + '</div>');
+  h.push('<div class="card" style="padding:2px 14px">' + ppl.map(p => {
+    const posTxt = POS.filter(x => p.pos[x.key]).map(x => x.short + ' ' + p.pos[x.key]).join(' · ');
+    const extra = [p.train ? '🎓 zaúčanie ' + p.train + '×' : '', p.absDays ? 'nemohol ' + p.absDays + ' d' : '', p.seek ? 'hľadal náhradu ' + p.seek + '×' : '', p.take ? 'zastúpil ' + p.take + '×' : '', p.conf != null ? 'potvrdzuje ' + p.conf + ' %' : '', p.fb != null ? '★ ' + p.fb : ''].filter(Boolean).join(' · ');
+    return '<div class="spl' + (p.active ? '' : ' off') + '"><div class="row" style="gap:10px"><span style="font-size:14px;font-weight:600;width:84px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name) + '</span>' + barH((p.days + p.train) / max * 100, p.active ? 'var(--acc)' : '#3A4A60') +
+      '<span class="mono" style="font-size:14px;font-weight:700;width:28px;text-align:right;flex-shrink:0">' + p.days + '</span></div>' +
+      '<span class="xs muted" style="line-height:1.5">' + (p.last ? 'naposledy ' + ago(p.last) : 'v období neslúžil') + (p.next ? ' · ďalšia ' + dd(p.next) : '') + (posTxt ? ' · ' + posTxt : '') + '</span>' +
+      (extra ? '<span class="xs dim" style="line-height:1.5">' + extra + '</span>' : '') + '</div>';
+  }).join('') + '</div><span class="xs dim">Číslo = počet bohoslužieb, kde slúžil (obe polovice = 1).</span>');
+
+  // mesiace
+  if (d.months12.length > 1) h.push('<span class="lbl">PO MESIACOCH · OBSADENOSŤ</span><div class="card" style="padding:6px 14px">' + d.months12.map(x => {
+    const mm = +x.m.slice(5) - 1;
+    return '<div class="srow"><span class="mono xs" style="width:62px;flex-shrink:0;color:var(--mu2);white-space:nowrap">' + MON[mm] + ' ' + x.m.slice(2, 4) + '</span>' + barH(x.fill, x.fill >= 90 ? '#34D399' : x.fill >= 70 ? '#C9A227' : '#F87171') +
+      '<span class="mono xs" style="width:110px;text-align:right;flex-shrink:0;color:var(--mu2)">' + x.fill + '% · ' + x.svcs + '× · ' + x.people + ' ľ.' + (x.fb != null ? ' · ★' + x.fb : '') + '</span></div>';
+  }).join('') + '</div>');
+
+  // pozície
+  h.push('<span class="lbl">POZÍCIE · ZASTUPITEĽNOSŤ</span><div class="card" style="padding:4px 14px">' + d.pos.map(p => '<div class="srow"><span style="font-size:14px;font-weight:600;width:84px;flex-shrink:0">' + esc(PK[p.key].short) + '</span>' +
+    '<span class="xs mu2" style="flex:1;line-height:1.45"><b style="color:' + (p.can <= 2 ? '#F87171' : '#34D399') + '">' + p.can + '</b> samostatne · <b style="color:#F5A524">' + p.learn + '</b> učí sa · ' + p.did + ' slúžilo</span><span class="mono xs muted">' + p.slots + '×</span></div>').join('') + '</div>' +
+    '<span class="xs dim">Samostatne / učí sa – podľa Zručností. Slúžilo – v zvolenom období.</span>');
+
+  // spätná väzba
+  const tags = Object.keys(d.tags || {}).sort((a, b) => d.tags[b] - d.tags[a]), tmax = Math.max.apply(null, tags.map(t => d.tags[t]).concat([1]));
+  h.push('<span class="lbl">SPÄTNÁ VÄZBA</span>');
+  if (!d.fbN) h.push('<div class="empty">Zatiaľ žiadna spätná väzba. Členom sa po službe zobrazí na Nástenke otázka „Ako to išlo?“.</div>');
+  else {
+    if (tags.length) h.push('<div class="card" style="padding:6px 14px"><span class="xs muted" style="display:block;padding:6px 0 2px">Čo treba zlepšiť – koľkokrát to ľudia označili</span>' + tags.map(t => '<div class="srow"><span style="font-size:13px;width:110px;flex-shrink:0">' + esc(t) + '</span>' + barH(d.tags[t] / tmax * 100, '#C4B5FD') + '<span class="mono xs" style="width:24px;text-align:right">' + d.tags[t] + '</span></div>').join('') + '</div>');
+    if (d.notes.length) h.push('<div class="card" style="padding:2px 14px">' + d.notes.map(n => '<div class="spl"><div class="between"><span style="font-size:13px;font-weight:600">' + esc(n.name) + ' · ' + dds(n.date) + '</span><span class="mono xs" style="color:' + (n.rating <= 2 ? '#F87171' : '#C4B5FD') + '">' + FB_EMO[n.rating - 1] + ' ' + n.rating + '/5</span></div>' +
+      (n.tags.length ? '<span class="xs muted">' + esc(n.tags.join(', ')) + '</span>' : '') + (n.note ? '<span class="small" style="line-height:1.45">' + esc(n.note) + '</span>' : '') + '</div>').join('') + '</div>');
+  }
+  h.push('<button class="btn sub full" data-a="statsReload">Obnoviť</button>');
+  return '<div class="stack" style="gap:12px">' + h.join('') + '</div>';
+}
+
+// ---------- fotky ----------
+function photoPick(input) {
+  const file = input.files && input.files[0]; input.value = '';
+  if (!file || !S.sheet) return;
+  const pos = S.sheet.pos, img = new Image(), url = URL.createObjectURL(file);
+  S.photoBusy = true; render();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.82);
+    api('photoUpload', { data, guide: pos }).then(r => {
+      const cur = fval('guideText', ((B().guides || {})[pos] || []).join('\n'));
+      S.f.guideText = cur.replace(/\s*$/, '') + '\n[foto:' + r.id + ']';
+      toast('Fotka pridaná na koniec – presuň riadok, kam patrí, a ulož');
+    }).catch(e => toast(e.message, 'err')).then(() => { S.photoBusy = false; render(); });
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); S.photoBusy = false; toast('Tento súbor sa nedá načítať ako obrázok.', 'err'); render(); };
+  img.src = url;
+}
+
+Object.assign(SHEETS, {
+  stream(sh) {
+    const s = svcOf(sh.date) || {};
+    const prev = Object.assign({}, s, { tema: fval('stTema', s.tema || ''), recnik: fval('stRec', s.recnik || '') });
+    return '<div class="stack" style="gap:12px"><h3>Názov streamu · ' + dayN(sh.date) + ' ' + dds(sh.date) + '</h3>' +
+      '<label class="fld">Téma kázne<input id="stTema" class="inp" maxlength="140" value="' + esc(prev.tema) + '" data-k="stTema" data-rerender="1"></label>' +
+      '<label class="fld">Rečník<input id="stRec" class="inp" maxlength="80" value="' + esc(prev.recnik) + '" data-k="stRec" data-rerender="1"></label>' +
+      '<div class="note" style="font-size:13px">' + esc(streamTitle(prev)) + '</div>' +
+      '<span class="xs dim">Ak tému alebo rečníka nevieš, nechaj prázdne – v názve jednoducho nebudú.</span>' +
+      '<button class="btn full" data-a="streamSave">Uložiť</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  photo(sh) {
+    return '<div class="stack" style="gap:12px"><img src="' + photoUrl(sh.id, 1600) + '" alt="Fotka k návodu" style="width:100%;border-radius:12px;background:#0A101A" onerror="this.onerror=null;this.src=\'https://drive.google.com/thumbnail?id=' + sh.id + '&sz=w1600\'">' +
+      '<button class="btn sub full" data-a="closeSheet">Zavrieť</button></div>';
+  }
+});
+
+Object.assign(A, {
+  ckOpen(d) { S.ckClosed = S.ckClosed || {}; S.ckClosed[d.v] = !S.ckClosed[d.v]; render(); },
+  ckTick(d) { const c = ckStore(); c.t[d.v] = !c.t[d.v]; ls.set('st_ck', JSON.stringify(c)); render(); },
+  ckReset(d) { const c = ckStore(); Object.keys(c.t).forEach(k => { if (k.indexOf(d.v) === 0) delete c.t[k]; }); ls.set('st_ck', JSON.stringify(c)); render(); },
+  streamEdit(d) { clearF('st'); openSheet('stream', { date: d.d }); },
+  streamSave() {
+    const date = S.sheet.date, s = svcOf(date) || {}, tema = fval('stTema', s.tema || ''), recnik = fval('stRec', s.recnik || '');
+    clearF('st');
+    call('streamSave', { date, tema, recnik }, { local: (b) => { const x = b.services.find(y => y.date === date); if (x) { x.tema = tema; x.recnik = recnik; } } });
+  },
+  fbRate(d) { S.f.fbR = +d.v; render(); },
+  fbTag(d) { const t = (S.f.fbT || []).slice(), i = t.indexOf(d.v); if (i >= 0) t.splice(i, 1); else t.push(d.v); S.f.fbT = t; render(); },
+  fbSend(d) {
+    const p = { date: d.d, rating: S.f.fbR, tags: S.f.fbT || [], note: S.f.fbNote || '' };
+    if (!p.rating) return toast('Vyber hodnotenie 1–5.', 'warn');
+    clearF('fb');
+    call('feedbackSave', p, { local: (b) => { b.fbAsk = (b.fbAsk || []).filter(x => x.date !== p.date); } });
+  },
+  fbSkip(d) { const l = fbSkipList(); l.push(d.d); ls.set('st_fbskip', JSON.stringify(l.slice(-20))); clearF('fb'); render(); },
+  statsPeriod(d) { S.statsM = +d.v; render(); },
+  statsSort(d) { S.statsSort = d.v; render(); },
+  statsReload() { S.stats = null; statsLoad(true); render(); },
+  photo(d) { openSheet('photo', { id: d.id, back: S.sheet }); },
+  photoAdd() { const i = document.getElementById('photoIn'); if (i) i.click(); },
+  trainSet(d) {
+    const sh = S.sheet, s = svcOf(sh.date), k = sh.k, cur = (s.train || {})[k] || '';
+    const p = PK[k.slice(2)], other = p.once ? null : (k[0] === '1' ? '2' : '1') + k.slice(1);
+    const keys = [sh.date + '|' + k];
+    if (other && (other in s.slots) && fval('pickBoth', true) && (!(s.train || {})[other] || s.train[other] === cur)) keys.push(sh.date + '|' + other);
+    call('trainSet', { keys, name: d.n }, { local: (b) => keys.forEach(key => { const [dt, h, ps] = key.split('|'), x = b.services.find(y => y.date === dt); if (!x) return; x.train = x.train || {}; if (d.n) x.train[h + '|' + ps] = d.n; else delete x.train[h + '|' + ps]; }) });
+  }
+});
+
+
+function vPickTrain(s, k, cur, ignore) {
+  const p = PK[k.slice(2)], tr = (s.train || {})[k] || '', sk = B().skills || {};
+  const ign = ignore.concat(ignore.map(x => 'T' + x));
+  const learners = B().team.filter(m => m.active && m.role !== 'Consultant' && m.name !== cur && m.name !== tr && sk[m.name] && sk[m.name][p.key] && sk[m.name][p.key].lvl === 1)
+    .map(m => ({ m, why: canServe(m.name, s, k, ign) })).sort((a, b) => (!!a.why - !!b.why) || a.m.name.localeCompare(b.m.name, 'sk'));
+  return '<div class="stack" style="gap:4px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><span class="lbl" style="color:#C4B5FD">🎓 NA ZAÚČANIE</span>' +
+    (tr ? '<div class="between" style="min-height:44px"><span style="font-size:14px;font-weight:600">' + esc(tr) + ' <span class="xs" style="color:#C4B5FD">· zaúča sa</span></span><button class="btn sub xs" data-a="trainSet" data-n="">Odobrať</button></div>' : '') +
+    (learners.length ? learners.map(r => '<button class="opt' + (r.why ? ' bad' : '') + '" data-a="trainSet" data-n="' + esc(r.m.name) + '"><span class="pav" style="width:32px;height:32px;font-size:13px;background:#231A45;color:#C4B5FD">' + esc(initial(r.m.name)) + '</span><span class="t"><b>' + esc(r.m.name) + '</b><small style="color:' + (r.why ? '#F5A524' : '#8B9AB0') + '">' + esc(r.why || 'učí sa · ' + (tr ? 'nahradí ' + tr : 'pridať na zaúčanie')) + '</small></span></button>').join('')
+      : '<span class="xs dim" style="line-height:1.45">' + (tr ? '' : 'Nikto ďalší nemá pri pozícii ' + esc(p.name) + ' úroveň „učí sa“. Nastavíš ju v Tím → Zručnosti.') + '</span>') + '</div>';
+}
+Object.assign(A, { guideGo(d) { S.timView = 'navody'; S.openGuide = S.openGuide || {}; S.openGuide[d.v] = true; A.tab({ t: 'tim' }); } });
+
+// ================= UDALOSTI =================
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  if (el.tagName === 'A' && !el.dataset.a) return;
+  if (el.disabled) return;
+  if (S.busy && el.dataset.a !== 'closeSheet' && el.dataset.a !== 'ovClose') return;
+  const fn = A[el.dataset.a];
+  if (!fn) return;
+  if (el.dataset.a === 'ovClose' && e.target !== el) return;
+  e.preventDefault();
+  fn(el.dataset, el, e);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.ci != null) return codeInput(t);
+  if (t.dataset.k && t.type !== 'checkbox') S.f[t.dataset.k] = t.value;
+  if (t.id === 'lemail') S.login.email = t.value.trim();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'photoIn') return photoPick(t);
+  if (t.dataset.k) { S.f[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.rerender || t.dataset.k === 'absFrom') render(); }
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Enter' && t.dataset && t.dataset.enter) { e.preventDefault(); A[t.dataset.enter](); }
+  if (t.dataset && t.dataset.ci != null) {
+    const i = +t.dataset.ci;
+    if (e.key === 'Backspace' && !t.value && i > 0) { const p = document.getElementById('c' + (i - 1)); p.value = ''; S.login.code = S.login.code.slice(0, i - 1); p.focus(); e.preventDefault(); }
+    if (e.key === 'Enter') A.verify();
+  }
+  if (e.key === 'Escape' && S.sheet) { S.sheet = null; render(); }
+});
+function codeInput(t) {
+  const i = +t.dataset.ci, digits = t.value.replace(/\D/g, '');
+  let code = S.login.code.slice(0, i);
+  code = (code + digits).slice(0, 6);
+  S.login.code = code;
+  for (let j = 0; j < 6; j++) { const el = document.getElementById('c' + j); el.value = code[j] || ''; el.classList.toggle('f', !!code[j]); }
+  const next = document.getElementById('c' + Math.min(code.length, 5));
+  if (next) next.focus();
+  if (code.length === 6) A.verify();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.token && S.boot && !pending && Date.now() - S.loadedAt > 30000 && !S.sheet) load(true);
+});
+
+// štart
+// štart: hneď ukáž posledné známe dáta, čerstvé sa načítajú na pozadí
+if (S.token) { try { const c = JSON.parse(ls.get('st_boot') || 'null'); if (c && c.me) { S.boot = c; S.loadedAt = 0; } } catch (e) { /* nevadí */ } }
+render();
+if (S.token) load(!!S.boot);
+</script>
+</body>
+</html>
