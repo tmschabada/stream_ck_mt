@@ -959,7 +959,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.9.4';
+const APP_VERSION = '2.9.3';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
