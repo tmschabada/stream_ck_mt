@@ -142,6 +142,7 @@ input[type=date].inp,input[type=time].inp{font-family:var(--mono);font-size:14px
 .person{height:30px;padding:0 12px;border-radius:999px;background:#162232;border:1px solid #243042;color:var(--tx);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .person.me{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:700}
 button.person{cursor:pointer}
+.pclr{width:30px;height:30px;border-radius:999px;border:1px solid #3A2430;background:#1E1218;color:#F87171;font-size:17px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;margin-left:-4px}
 .signup{height:34px;padding:0 12px;border-radius:10px;border:1px dashed #2D6A8F;background:transparent;color:var(--acc2);font-size:13px;font-weight:600;white-space:nowrap}
 .signup.reqm{border-color:var(--red);background:#2A1114;color:#FCA5A5}
 .free{font-size:12px;color:var(--dim)}
@@ -158,11 +159,11 @@ button.person{cursor:pointer}
 .seekitem{display:flex;align-items:center;gap:10px;background:rgba(7,11,18,.35);border-radius:12px;padding:10px 12px}
 .misscard{background:linear-gradient(135deg,#2A1114,#0D1420 80%);border:1px solid #7F1D1D;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .nextcard{text-align:left;border:1px solid #1E4A6B;border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,#0F2A40,#0D1420 70%);display:flex;align-items:center;gap:14px;width:100%}
-.dbox{width:52px;height:56px;border-radius:12px;background:var(--acc);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
+.dbox{width:64px;height:56px;border-radius:12px;background:var(--acc);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
 .dbox.alt{background:#0F2A40;border:1px solid #1E4A6B;color:var(--tx)}
 .dbox.alt .d{color:#8BC9EA}
 .dbox .d{font-size:9px;font-weight:800;letter-spacing:.12em}
-.dbox .n{font-family:var(--mono);font-size:15px;font-weight:700}
+.dbox .n{font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-.04em}
 .news{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line)}
 .news.pin{border-color:#2A3A50;background:linear-gradient(180deg,#101A28,#0D1420)}
 .ntype{font-size:10px;font-weight:800;letter-spacing:.1em;border-radius:6px;padding:3px 7px}
@@ -381,6 +382,15 @@ function limVal(key, n, w) {
 }
 function descK(k) { const p = PK[k.slice(2)]; return p.name + (p.once ? '' : ' · ' + k[0] + '. polovica'); }
 function halfTime(s, h) { const x = s.halves.find(y => y.h === h); return x ? x.time : ''; }
+// Služba je za tebou: iný deň v minulosti, alebo dnes 90 min po začiatku tvojej poslednej polovice.
+function groupOver(g) {
+  const today = B().today;
+  if (g.s.date !== today) return g.s.date < today;
+  const h = Math.max.apply(null, g.ks.map(k => +k[0])), m = String(halfTime(g.s, h) || halfTime(g.s, 1) || '').match(/(\d{1,2})[:.](\d{2})/);
+  if (!m) return false;
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes() > +m[1] * 60 + +m[2] + 90;
+}
 function myGroups(name) {
   name = name || ME().name;
   const out = [];
@@ -669,7 +679,7 @@ function vNews() {
       }).join('') + '</div>');
   }
 
-  const g = myGroups()[0];
+  const g = myGroups().find(x => !groupOver(x));
   if (g) {
     const conf = g.ks.every(k => g.s.st[k] && g.s.st[k].conf), seek = g.ks.some(k => g.s.st[k] && g.s.st[k].seek);
     h.push('<button class="nextcard" data-a="tab" data-t="ja"><div class="dbox"><span class="d">' + dayA(g.s.date) + '</span><span class="n">' + dd(g.s.date) + '</span></div>' +
@@ -766,7 +776,8 @@ function vSlot(s, k) {
       if (!ks.map(x => canServe(me, s, x, ks)).filter(Boolean).length) parts.push('<button class="take" data-a="take" data-keys="' + esc(ks.map(x => s.date + '|' + x).join(',')) + '" data-who="' + esc(person) + '">Zoberiem</button>');
     }
     const chip = esc(person) + (st.conf ? '<span aria-label="potvrdené">✓</span>' : '');
-    parts.push(isAdmin() ? '<button class="person' + (person === me ? ' me' : '') + '" data-a="pick" data-key="' + key + '">' + chip + '</button>'
+    parts.push(isAdmin() ? '<button class="person' + (person === me ? ' me' : '') + '" data-a="pick" data-key="' + key + '">' + chip + '</button><button class="pclr" data-a="adminClear" data-key="' + key + '" aria-label="Odstrániť ' + esc(person) + ' z rozpisu">×</button>'
+      : person === me && !isCons() ? '<button class="person me" data-a="leave" data-keys="' + esc(key) + '" aria-label="Uvoľniť moju pozíciu">' + chip + '</button>'
       : '<span class="person' + (person === me ? ' me' : '') + '">' + chip + '</span>');
     right = '<div class="row" style="gap:8px">' + parts.join('') + '</div>';
   }
@@ -800,7 +811,7 @@ function vJa() {
       (seek ? '<button class="btn sub sm" style="height:40px" disabled>Čaká na náhradu</button>'
         : '<button class="btn sm ' + (conf ? 'ok' : '') + '" style="height:40px" data-a="confirm" data-d="' + g.s.date + '" data-on="' + (conf ? '0' : '1') + '">' + (conf ? '✓ Potvrdené' : 'Potvrdiť účasť') + '</button>') +
       '<button class="btn sm ' + (seek ? 'sub' : 'gold') + '" style="height:40px" data-a="seek" data-keys="' + esc(g.keys.join(',')) + '" data-on="' + (seek ? '0' : '1') + '">' + (seek ? 'Zrušiť hľadanie' : 'Hľadám náhradu') + '</button></div>' +
-      (canLeave && !seek ? '<button class="link xs" style="align-self:flex-start;color:var(--mu)" data-a="leave" data-keys="' + esc(g.keys.join(',')) + '">Odhlásiť sa zo služby</button>' : '') +
+      '<button class="link xs" style="align-self:flex-start;color:var(--mu)" data-a="leave" data-keys="' + esc(g.keys.join(',')) + '">' + (canLeave ? 'Odhlásiť sa zo služby' : 'Uvoľniť pozíciu aj bez náhrady') + '</button>' +
       '</div>');
   });
 
@@ -853,7 +864,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.9.3';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
@@ -906,7 +917,7 @@ function vTimMail() {
     tog('nPublish', 'Zverejnený rozpis → ľuďom', 'po zverejnení návrhu z generátora') +
     tog('nRequest', 'Žiadosti a feedback → adminom', 'zmena preferencií, „Niečo nefungovalo?“') + '</div>');
   h.push('<div class="card pad stack" style="gap:12px"><div class="grid2">' + num('confirmDays', 'Potvrdenie – dní vopred') + num('missingDays', 'Chýbajúce – dní vopred', '+ ešte 2 dni vopred') + '</div>' +
-    num('leaveDays', 'Odhlásiť sa sám najneskôr dní vopred', 'Neskôr už len cez „Hľadám náhradu“.') + '</div>');
+    num('leaveDays', 'Uvoľnenie na poslednú chvíľu – dní vopred', 'Uvoľniť sa dá kedykoľvek. Bližšie k službe dostane info admin aj tím.') + '</div>');
   h.push('<span class="lbl">TEXT E-MAILU</span><div class="card pad stack" style="gap:12px">' + txt('intro', 'Úvod', '{meno} = meno príjemcu') + txt('outro', 'Záver', '', true) + txt('signature', 'Podpis') + txt('replyTo', 'Odpovede posielať na e-mail', 'nepovinné') +
     txt('appUrl', 'Adresa appky na plochu (GitHub)', 'zobrazí sa členom na nástenke ako „Pridaj si appku na plochu“') +
     '<label class="fld">Adresa webu<input class="inp mono" style="font-size:12px" value="' + esc(val('webUrl')) + '" readonly></label></div>');
@@ -1076,6 +1087,11 @@ const A = {
     if (other && (other in s.slots) && fval('pickBoth', true) && (!s.slots[other] || s.slots[other] === cur)) keys.push(sh.date + '|' + other);
     call('assign', { keys, name: d.n }, { local: L_set(keys, d.n) });
   },
+  adminClear(d) {
+    const [date, h, pos] = d.key.split('|'), s = svcOf(date), who = s.slots[h + '|' + pos];
+    ask('Odstrániť z rozpisu?', '<b>' + esc(who) + '</b> · ' + esc(PK[pos].name) + (PK[pos].once || !s.halves.find(x => x.h === 2) ? '' : ' · ' + h + '. polovica') + ' · ' + dayN(date) + ' ' + ddy(date) +
+      '.<br><br>Políčko ostane prázdne' + (date >= B().today ? ' a ' + esc(who) + ' dostane upozornenie' : '') + '.', 'Odstrániť', () => call('assign', { keys: [d.key], name: '' }, { local: L_set([d.key], '') }), true);
+  },
   take(d) {
     const keys = d.keys.split(','), k0 = keys[0].split('|');
     ask('Zobrať službu?', '<b>' + esc(PK[k0[2]].name) + '</b> · ' + dayN(k0[0]) + ' ' + ddy(k0[0]) + (keys.length === 2 ? ' · obe polovice' : PK[k0[2]].once ? '' : ' · ' + k0[1] + '. polovica') + '<br>Za: <b>' + esc(d.who) + '</b>. Zmena platí hneď, ' + esc(d.who) + ' aj admin dostanú info.', 'Zoberiem', () => call('take', { keys }, { local: L_set(keys, ME().name) }));
@@ -1091,7 +1107,10 @@ const A = {
   },
   leave(d) {
     const keys = d.keys.split(','), k0 = keys[0].split('|');
-    ask('Odhlásiť sa zo služby?', esc(PK[k0[2]].name) + ' · ' + dayN(k0[0]) + ' ' + ddy(k0[0]) + '. Miesto bude voľné a admin dostane info.', 'Odhlásiť sa', () => call('leave', { keys }, { local: L_set(keys, '') }), true);
+    const late = !isAdmin() && daysTo(k0[0]) < ((B().cfg || {}).leaveDays || 7), what = esc(PK[k0[2]].name) + ' · ' + dayN(k0[0]) + ' ' + ddy(k0[0]);
+    if (!late) return ask('Odhlásiť sa zo služby?', what + '. Miesto bude voľné a admin dostane info.', 'Odhlásiť sa', () => call('leave', { keys }, { local: L_set(keys, '') }), true);
+    ask('Uvoľniť pozíciu bez náhrady?', what + '.<br><br>Služba je už o pár dní, preto <b>admin aj tím dostanú upozornenie</b>, že sa uvoľnilo miesto. ' +
+      'Ak máš chvíľu čas, skús najprv <b>Hľadám náhradu</b> – služba ostane tvoja, kým ju niekto nezoberie.', 'Uvoľniť pozíciu', () => call('leave', { keys }, { local: (b) => { L_set(keys, '')(b); keys.forEach(key => { const [date, h, pos] = key.split('|'), s = b.services.find(x => x.date === date); if (s) s.st[h + '|' + pos] = { freed: ME().name }; }); } }), true);
   },
 
   // nemôžem
@@ -1688,7 +1707,7 @@ function guideRows(steps, o) {
 // ---------- nástenka: dnešný checklist ----------
 function ckStore() { let c = null; try { c = JSON.parse(ls.get('st_ck') || 'null'); } catch (e) { /* nič */ } if (!c || c.date !== B().today) c = { date: B().today, t: {} }; return c; }
 function vTodayCheck() {
-  const today = B().today, gs = myGroups().filter(g => g.s.date === today);
+  const today = B().today, gs = myGroups().filter(g => g.s.date === today && !groupOver(g));
   if (!gs.length) return '';
   const ck = ckStore(), g = B().guides || {};
   return gs.map(gr => {
@@ -1764,6 +1783,25 @@ function vTimStats() {
     (heavy.length ? '<span class="small" style="line-height:1.45"><b>Veľa služieb</b> (nad priemer ' + (Math.round(avg * 10) / 10) + '): ' + heavy.map(p => esc(p.name) + ' ' + p.days).join(', ') + '</span>' : '') +
     (weak.length ? '<span class="small" style="line-height:1.45"><b>Slabá zastupiteľnosť</b> (max 2 ľudia samostatne): ' + weak.map(p => esc(PK[p.key].name) + ' ' + p.can).join(', ') + '</span>' : '') + '</div>');
 
+  // spätná väzba po službách
+  h.push('<span class="lbl">SPÄTNÁ VÄZBA PO SLUŽBÁCH</span>');
+  if (!d.fbN) h.push('<div class="empty">Zatiaľ žiadna spätná väzba. Členom sa po službe zobrazí na Nástenke otázka „Ako to išlo?“.</div>');
+  else {
+    const fs = d.fbSvc || [], ans = fs.reduce((a, x) => a + x.n, 0), of = fs.reduce((a, x) => a + x.of, 0);
+    h.push('<span class="xs muted">Priemer <b style="color:#C4B5FD">★ ' + d.fb + '</b> z ' + d.fbN + ' odpovedí' + (of ? ' · odpovedalo ' + Math.round(ans / of * 100) + ' % ľudí, čo slúžili' : '') + '. Ťukni na službu pre detail.</span>');
+    h.push('<div class="card" style="padding:4px 14px">' + fs.map(x => {
+      const open = S.fbOpen === x.date, col = x.avg == null ? '#3A4A60' : x.avg < 3 ? '#F87171' : x.avg < 4 ? '#C9A227' : '#34D399';
+      return '<button class="srow" data-a="fbOpen" data-d="' + x.date + '" aria-expanded="' + open + '"><span class="mono xs" style="width:76px;flex-shrink:0;text-align:left;color:var(--mu2);white-space:nowrap">' + dayA(x.date) + ' ' + dd(x.date) + '</span>' +
+        barH(x.avg == null ? 0 : x.avg / 5 * 100, col) + '<span class="mono xs" style="width:92px;text-align:right;flex-shrink:0;color:' + (x.avg == null ? 'var(--mu)' : col) + '">' + (x.avg == null ? 'bez odpovede' : FB_EMO[Math.round(x.avg) - 1] + ' ' + x.avg + ' · ' + x.n + '/' + x.of) + '</span></button>' +
+        (open && x.items.length ? '<div class="stack" style="gap:0;padding:0 0 8px 8px;border-left:2px solid #2A2350;margin:0 0 6px 4px">' + x.items.map(f => '<div class="spl" style="padding:8px 0 8px 10px"><div class="between"><span style="font-size:13px;font-weight:600">' + esc(f.name) + (f.pos ? '<span class="xs muted" style="font-weight:400"> · ' + esc(f.pos) + '</span>' : '') + '</span>' +
+          '<span class="mono xs" style="color:' + (f.rating <= 2 ? '#F87171' : '#C4B5FD') + '">' + FB_EMO[f.rating - 1] + ' ' + f.rating + '/5</span></div>' +
+          (f.tags.length ? '<span class="xs muted">Zlepšiť: ' + esc(f.tags.join(', ')) + '</span>' : '') + (f.note ? '<span class="small" style="line-height:1.45">' + esc(f.note) + '</span>' : '') + '</div>').join('') + '</div>'
+          : open ? '<div class="xs dim" style="padding:0 0 10px 12px">Na túto službu zatiaľ nikto nedal spätnú väzbu.</div>' : '');
+    }).join('') + '</div>');
+    const tags = Object.keys(d.tags || {}).sort((a, b) => d.tags[b] - d.tags[a]), tmax = Math.max.apply(null, tags.map(t => d.tags[t]).concat([1]));
+    if (tags.length) h.push('<div class="card" style="padding:6px 14px"><span class="xs muted" style="display:block;padding:6px 0 2px">Čo treba zlepšiť – koľkokrát to ľudia označili</span>' + tags.map(t => '<div class="srow"><span style="font-size:13px;width:110px;flex-shrink:0">' + esc(t) + '</span>' + barH(d.tags[t] / tmax * 100, '#C4B5FD') + '<span class="mono xs" style="width:24px;text-align:right">' + d.tags[t] + '</span></div>').join('') + '</div>');
+  }
+
   // najbližšie týždne
   if (d.upcoming.length) h.push('<span class="lbl">NAJBLIŽŠIE BOHOSLUŽBY · OBSADENOSŤ</span><div class="card" style="padding:6px 14px">' + d.upcoming.map(u => {
     const pct = u.total ? Math.round(u.filled / u.total * 100) : 0, col = u.filled === u.total ? '#34D399' : u.miss ? '#F87171' : '#C9A227';
@@ -1795,15 +1833,6 @@ function vTimStats() {
     '<span class="xs mu2" style="flex:1;line-height:1.45"><b style="color:' + (p.can <= 2 ? '#F87171' : '#34D399') + '">' + p.can + '</b> samostatne · <b style="color:#F5A524">' + p.learn + '</b> učí sa · ' + p.did + ' slúžilo</span><span class="mono xs muted">' + p.slots + '×</span></div>').join('') + '</div>' +
     '<span class="xs dim">Samostatne / učí sa – podľa Zručností. Slúžilo – v zvolenom období.</span>');
 
-  // spätná väzba
-  const tags = Object.keys(d.tags || {}).sort((a, b) => d.tags[b] - d.tags[a]), tmax = Math.max.apply(null, tags.map(t => d.tags[t]).concat([1]));
-  h.push('<span class="lbl">SPÄTNÁ VÄZBA</span>');
-  if (!d.fbN) h.push('<div class="empty">Zatiaľ žiadna spätná väzba. Členom sa po službe zobrazí na Nástenke otázka „Ako to išlo?“.</div>');
-  else {
-    if (tags.length) h.push('<div class="card" style="padding:6px 14px"><span class="xs muted" style="display:block;padding:6px 0 2px">Čo treba zlepšiť – koľkokrát to ľudia označili</span>' + tags.map(t => '<div class="srow"><span style="font-size:13px;width:110px;flex-shrink:0">' + esc(t) + '</span>' + barH(d.tags[t] / tmax * 100, '#C4B5FD') + '<span class="mono xs" style="width:24px;text-align:right">' + d.tags[t] + '</span></div>').join('') + '</div>');
-    if (d.notes.length) h.push('<div class="card" style="padding:2px 14px">' + d.notes.map(n => '<div class="spl"><div class="between"><span style="font-size:13px;font-weight:600">' + esc(n.name) + ' · ' + dds(n.date) + '</span><span class="mono xs" style="color:' + (n.rating <= 2 ? '#F87171' : '#C4B5FD') + '">' + FB_EMO[n.rating - 1] + ' ' + n.rating + '/5</span></div>' +
-      (n.tags.length ? '<span class="xs muted">' + esc(n.tags.join(', ')) + '</span>' : '') + (n.note ? '<span class="small" style="line-height:1.45">' + esc(n.note) + '</span>' : '') + '</div>').join('') + '</div>');
-  }
   h.push('<button class="btn sub full" data-a="statsReload">Obnoviť</button>');
   return '<div class="stack" style="gap:12px">' + h.join('') + '</div>';
 }
@@ -1868,6 +1897,7 @@ Object.assign(A, {
   fbSkip(d) { const l = fbSkipList(); l.push(d.d); ls.set('st_fbskip', JSON.stringify(l.slice(-20))); clearF('fb'); render(); },
   statsPeriod(d) { S.statsM = +d.v; render(); },
   statsSort(d) { S.statsSort = d.v; render(); },
+  fbOpen(d) { S.fbOpen = S.fbOpen === d.d ? null : d.d; render(); },
   statsReload() { S.stats = null; statsLoad(true); render(); },
   photo(d) { openSheet('photo', { id: d.id, back: S.sheet }); },
   photoAdd() { const i = document.getElementById('photoIn'); if (i) i.click(); },
