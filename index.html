@@ -53,7 +53,7 @@
       '<div class="steps">' + (ios ? 'Ťukni na <b>⋯</b> alebo na ikonu kompasu a zvoľ <b>Otvoriť v Safari</b>.' : 'Alebo ťukni hore na <b>⋮</b> a zvoľ <b>Otvoriť v Chrome / v prehliadači</b>.') +
       '<br>Potom si appku pridaj na plochu.</div>' +
       '<button class="btn" id="cp">Skopírovať odkaz</button>' +
-      '<a class="btn" href="' + APP_URL + '" target="_top">Otvoriť appku aj tak</a></div>';
+      '<a class="btn" href="app.html" target="_top">Otvoriť appku aj tak</a></div>';
     document.getElementById('cp').onclick = function () {
       const done = () => { this.textContent = 'Skopírované ✓ – vlož ho do prehliadača'; };
       if (navigator.clipboard) navigator.clipboard.writeText(here).then(done, () => prompt('Skopíruj odkaz:', here)); else prompt('Skopíruj odkaz:', here);
@@ -62,7 +62,7 @@
 
   function appFrame() {
     const f = document.createElement('iframe');
-    f.src = APP_URL; f.title = 'Stream tím'; f.allow = 'fullscreen; clipboard-write';
+    f.src = 'app.html'; f.title = 'Stream tím'; f.allow = 'fullscreen; clipboard-write';
     document.body.appendChild(f);
     const bar = document.createElement('div');
     bar.className = 'bar';
@@ -81,7 +81,7 @@
   }
 
   // ---------- push notifikácie (Firebase) ----------
-  const fromApp = (e) => /(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin);
+  const fromApp = (e) => e.origin === location.origin || /(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   function pushSupported() { return !!self.FIREBASE_OK && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window; }
   function loadScript(src) { return new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => err(new Error('Nepodarilo sa načítať ' + src)); document.head.appendChild(s); }); }
