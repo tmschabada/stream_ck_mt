@@ -300,7 +300,7 @@ const NOTIF = [
   ['confirm', 'Pripomenutie potvrdenia', 'ak ešte nemáš potvrdenú účasť'],
   ['change', 'Zmena v mojich službách', 'keď ťa admin presunie alebo niekto zoberie službu'],
   ['seek', 'Niekto hľadá náhradu', 'aby si mohol pomôcť'],
-  ['news', 'Oznamy z nástenky', 'keď admin pošle oznam aj e-mailom'],
+  ['news', 'Oznamy z nástenky', 'keď admin pridá nový oznam'],
   ['publish', 'Zverejnený rozpis', 'keď admin zverejní rozpis s tvojimi službami']
 ];
 const ROLE_SK = { Admin: 'Admin', User: 'User', Consultant: 'Consultant' };
@@ -959,7 +959,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.9.3';
+const APP_VERSION = '2.9.4';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
@@ -1173,7 +1173,13 @@ const A = {
   archPick(d) { S.archDate = d.d; render(); window.scrollTo(0, 0); },
   archBack() { S.archDate = null; render(); },
   histMore() { loadHist(true); render(); },
-  myHist() { S.myHist = null; openSheet('myHist'); api('myHistory', {}).then(d => { S.myHist = d; }).catch(e => { S.myHist = { items: [], err: e.message }; }).then(render); },
+  myHist() {
+    S.myHist = null; openSheet('myHist');
+    // dnešná služba, ktorá už skončila (server ju pridá až od zajtra)
+    const today = B().today, gs = myGroups().filter(g => g.s.date === today && groupOver(g));
+    const extra = gs.length ? [{ date: today, akcia: gs[0].s.akcia, two: !!gs[0].s.halves.find(x => x.h === 2), pos: [].concat.apply([], gs.filter(g => !g.train).map(g => g.ks)), train: [].concat.apply([], gs.filter(g => g.train).map(g => g.ks)), rating: 0 }] : [];
+    api('myHistory', {}).then(d => { S.myHist = { items: extra.concat(d.items.filter(x => x.date !== today)) }; }).catch(e => { S.myHist = { items: extra, err: extra.length ? '' : e.message }; }).then(render);
+  },
   newsArch() { S.newsArch = null; S.naOpen = null; openSheet('newsArch'); loadNewsArch(false); },
   naMore() { loadNewsArch(true); },
   naOpen(d) { S.naOpen = S.naOpen === d.id ? null : d.id; render(); },
@@ -1283,6 +1289,12 @@ const A = {
   },
 
   // profil
+  notifMode(d) {
+    const off = (ME().off || []).filter(x => x !== 'email');
+    if (d.v === 'push') off.push('email');
+    ME().off = off; render();
+    call('profile', { off }, { local: () => {} });
+  },
   notif(d) {
     const off = (ME().off || []).slice(), i = off.indexOf(d.k);
     if (i >= 0) off.splice(i, 1); else off.push(d.k);
@@ -1475,11 +1487,15 @@ function vJaPrefs() {
 function vJaNotif() {
   const me = ME(), off = me.off || [];
   const tg = (k, l, sub, on, dis) => '<button class="tg" data-a="notif" data-k="' + k + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '><span class="t">' + l + '<small>' + sub + '</small></span><span class="track' + (on ? ' on' : '') + '"></span></button>';
-  const mailOff = off.indexOf('email') >= 0;
-  return vJaPush() + '<h2>Upozornenia</h2><div class="card" style="padding:4px 14px 8px">' +
-    tg('email', 'Posielať mi e-maily', esc(me.email), !mailOff) +
+  const mailOff = off.indexOf('email') >= 0, c = B().cfg || {};
+  // Kanál: push + e-mail, alebo len push (e-maily vypnuté). Typy nižšie platia pre oba kanály.
+  const mode = c.push ? '<span class="lbl" style="display:block;padding:12px 0 6px">AKO POSIELAŤ</span><div class="chips">' +
+      [['both', 'Push + e-mail', !mailOff], ['push', 'Len push', mailOff]].map(([v, l, on]) => '<button class="chipbtn' + (on ? ' on' : '') + '" data-a="notifMode" data-v="' + v + '" aria-pressed="' + on + '">' + l + '</button>').join('') + '</div>' +
+      '<span class="xs muted" style="display:block;padding:6px 0 4px">' + (mailOff ? 'E-maily ti nebudú chodiť' + (me.push ? ', upozornenia dostaneš ako push na ' + me.push + (me.push === 1 ? ' zariadenie' : me.push < 5 ? ' zariadenia' : ' zariadení') + '.' : ' – <b style="color:#FCA5A5">a push nemáš zapnutý na žiadnom zariadení, takže ti nepríde nič.</b> Zapni ho vyššie.') : 'Upozornenia dostaneš ako push' + (me.push ? '' : ' (keď ho zapneš)') + ' aj na e-mail ' + esc(me.email || '–') + '.') + '</span>'
+    : tg('email', 'Posielať mi e-maily', esc(me.email), !mailOff);
+  return vJaPush() + '<h2>Upozornenia</h2><div class="card" style="padding:4px 14px 8px">' + mode +
     '<span class="lbl" style="display:block;padding:14px 0 2px">ČO POSIELAŤ</span>' +
-    NOTIF.filter(n => !(isCons() && (n[0] === 'remind' || n[0] === 'confirm' || n[0] === 'publish'))).map(([k, l, sub]) => tg(k, l, sub, !mailOff && off.indexOf(k) < 0, mailOff)).join('') + '</div>';
+    NOTIF.filter(n => !(isCons() && (n[0] === 'remind' || n[0] === 'confirm' || n[0] === 'publish'))).map(([k, l, sub]) => tg(k, l, sub, off.indexOf(k) < 0, !c.push && mailOff)).join('') + '</div>';
 }
 function vJaPush() {
   const c = B().cfg || {}, w = S.wrap, n = ME().push || 0;
