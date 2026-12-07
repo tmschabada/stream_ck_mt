@@ -296,10 +296,11 @@ const DAYS = ['NED', 'PON', 'UTO', 'STR', 'ŠTV', 'PIA', 'SOB'];
 const DAYN = ['Nedeľa', 'Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota'];
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MÁJ', 'JÚN', 'JÚL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEC'];
 const NOTIF = [
-  ['remind', 'Pripomienka pred službou', 'deň či dva pred nedeľou'],
+  ['remind', 'Pripomienka pred službou', 'v čase, ktorý si nastavíš nižšie'],
   ['confirm', 'Pripomenutie potvrdenia', 'ak ešte nemáš potvrdenú účasť'],
   ['change', 'Zmena v mojich službách', 'keď ťa admin presunie alebo niekto zoberie službu'],
   ['seek', 'Niekto hľadá náhradu', 'aby si mohol pomôcť'],
+  ['free', 'Voľné miesta', 'keď chýba obsadenie a ty môžeš pomôcť'],
   ['news', 'Oznamy z nástenky', 'keď admin pridá nový oznam'],
   ['publish', 'Zverejnený rozpis', 'keď admin zverejní rozpis s tvojimi službami']
 ];
@@ -339,9 +340,12 @@ function keysOf(s) {
   s.halves.forEach(h => POS.forEach(p => { if (p.once && h.h !== 1) return; const k = h.h + '|' + p.key; if (k in s.slots) out.push(k); }));
   return out;
 }
+const DEF_REQ = POS.filter(p => p.req).map(p => p.key);
+const reqOf = (s) => (s && s.req) || DEF_REQ;
+const isReq = (s, pos) => reqOf(s).indexOf(pos) >= 0;
 function svcStatus(s) {
   const ks = keysOf(s), filled = ks.filter(k => s.slots[k]).length;
-  const reqMiss = s.halves.some(h => POS.some(p => p.req && !s.slots[h.h + '|' + p.key]));
+  const reqMiss = s.halves.some(h => POS.some(p => isReq(s, p.key) && (h.h + '|' + p.key) in s.slots && !s.slots[h.h + '|' + p.key]));
   return { total: ks.length, filled, reqMiss, color: filled === ks.length ? '#34D399' : reqMiss ? '#F87171' : '#C9A227' };
 }
 const absentOn = (name, date) => B().absences.some(a => a.name === name && a.from <= date && a.to >= date);
@@ -357,12 +361,28 @@ function canServe(name, s, k, ignore) {
   if (b.length) { const t = b[0][0] === 'T', k0 = t ? b[0].slice(1) : b[0]; return (t ? 'zaúča sa na ' : 'už má ') + PK[k0.slice(2)].short + (PK[k0.slice(2)].once ? '' : ' (' + k0[0] + '.)'); }
   return '';
 }
-const SVC_TYPES = ['Bohoslužba', 'Konferencia', 'Mládež'];
+const TYPES_DEF = [{ name: 'Bohoslužba', req: ['strih', 'hlavna', 'bocna'], halves: 2, t1: '10:00', t2: '11:10' }];
+const svcTypes = () => ((B().cfg || {}).types && B().cfg.types.length ? B().cfg.types : TYPES_DEF);
+const typeDef = (name) => svcTypes().find(t => t.name === name) || null;
+const mainType = () => (svcTypes().find(t => /bohoslu/i.test(t.name)) || svcTypes()[0]).name;
 function svcType(s) {
-  if (!s) return 'Bohoslužba';
-  const a = String(s.akcia || '').trim();
-  if (SVC_TYPES.indexOf(a) >= 0) return a;
-  return !a || DAYN.indexOf(a) >= 0 || /bohoslu/i.test(a) ? 'Bohoslužba' : 'Iné podujatie';
+  if (!s) return mainType();
+  const a = String(s.akcia || '').trim(), hit = svcTypes().find(t => t.name.toLowerCase() === a.toLowerCase());
+  if (hit) return hit.name;
+  return !a || DAYN.indexOf(a) >= 0 || /bohoslu/i.test(a) ? mainType() : 'Iné podujatie';
+}
+// Povinné pozície vo formulári podujatia: pri úprave podľa podujatia, inak podľa typu.
+function svcFormReq(s, typ) {
+  const td = typeDef(typ), def = s && typ === svcType(s) ? reqOf(s) : (td ? td.req : DEF_REQ);
+  return POS.filter(p => fval('sReq_' + p.key, def.indexOf(p.key) >= 0)).map(p => p.key);
+}
+function reqChips(prefix, cur, act) {
+  return '<div class="chips">' + POS.map(p => { const on = cur.indexOf(p.key) >= 0; return '<button class="chipbtn' + (on ? ' on' : '') + '" data-a="' + act + '" data-k="' + p.key + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(p.short || p.name) + '</button>'; }).join('') + '</div>';
+}
+function typeForm() {
+  const sh = S.sheet, t0 = sh && sh.i >= 0 ? svcTypes()[sh.i] : { name: '', req: DEF_REQ.slice(), halves: 1, t1: '18:00', t2: '' };
+  const halves = fval('tHalves', t0.halves);
+  return { name: fval('tName', t0.name), halves, t1: fval('tT1', t0.t1 || '10:00'), t2: fval('tT2', t0.t2 || '11:10'), req: POS.filter(p => fval('tReq_' + p.key, t0.req.indexOf(p.key) >= 0)).map(p => p.key) };
 }
 function svcAkcia(typ, s) { return typ === 'Iné podujatie' ? (fval('sAkcia', s && svcType(s) === 'Iné podujatie' ? s.akcia : '').trim() || 'Podujatie') : typ; }
 // ---------- limit služieb (N za M týždňov) ----------
@@ -686,7 +706,7 @@ function vNews() {
     const miss = B().services.filter(s => daysTo(s.date) <= 14 && svcStatus(s).reqMiss).slice(0, 3);
     if (miss.length) h.push('<div class="misscard"><span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FCA5A5">CHÝBA POVINNÉ OBSADENIE</span>' +
       miss.map(s => {
-        const m = []; s.halves.forEach(x => POS.forEach(p => { if (p.req && !s.slots[x.h + '|' + p.key]) m.push(p.short + ' ' + x.h + '.'); }));
+        const m = []; s.halves.forEach(x => POS.forEach(p => { if (isReq(s, p.key) && (x.h + '|' + p.key) in s.slots && !s.slots[x.h + '|' + p.key]) m.push(p.short + ' ' + x.h + '.'); }));
         return '<button class="between" data-a="goDate" data-d="' + s.date + '" style="border:none;background:rgba(7,11,18,.35);border-radius:12px;padding:10px 12px;text-align:left;width:100%"><span class="stack" style="gap:2px"><b style="font-size:14px">' + dayN(s.date) + ' ' + dds(s.date) + '</b><span class="small" style="color:#FCA5A5">' + esc(m.join(', ')) + '</span></span>' + IC.chev + '</button>';
       }).join('') + '</div>');
   }
@@ -778,9 +798,21 @@ function vRozpis() {
 
   h.push('<div class="legend"><span><i style="background:#34D399"></i>plne obsadené</span><span><i style="background:#C9A227"></i>povinné OK</span><span><i style="background:#F87171"></i>chýba povinná</span></div>');
   h.push('<div class="legend"><span><span class="req">*</span> povinná pozícia</span><span><i style="width:8px;height:8px;background:#1EA7E6"></i>ty</span><span><i style="width:6px;height:6px;border-radius:50%;background:#38BDF8"></i>máš službu</span></div>');
+  h.push(vNotes(s, true));
+  if (isAdmin() && st.filled < st.total) h.push('<button class="btn gold sm full" data-a="freeCall">📣 Poslať výzvu na voľné miesta</button>');
   if (isAdmin()) h.push('<div class="grid2"><button class="btn ghost sm" data-a="svcEdit">Upraviť podujatie</button><button class="btn ghost sm" data-a="svcAdd">+ Pridať podujatie</button></div>');
   if (isAdmin()) h.push(vGenerator());
   return '<div class="stack">' + h.join('') + '</div>';
+}
+
+// ---------- POZNÁMKY K PODUJATIU ----------
+function vNotes(s, canAdd) {
+  const ns = s.notes || [], me = ME().name;
+  if (!ns.length && !canAdd) return '';
+  return '<span class="lbl">POZNÁMKY K PODUJATIU</span><div class="card pad stack" style="gap:10px">' +
+    (ns.length ? ns.map(n => { const d = n.at ? new Date(n.at) : null; return '<div class="row" style="gap:10px;align-items:flex-start;padding-bottom:8px;border-bottom:1px solid var(--line2)"><span class="stack" style="gap:2px;flex:1;min-width:0"><span class="xs"><b style="color:#7DD3FC">' + esc(n.name) + '</b><span class="muted"> · ' + (d ? d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '') + '</span></span><span class="small" style="line-height:1.45;white-space:pre-line;overflow-wrap:anywhere">' + linkify(esc(n.text)) + '</span></span>' +
+      (n.name === me || isAdmin() ? '<button class="x" data-a="noteDel" data-id="' + esc(n.id) + '" aria-label="Zmazať poznámku">×</button>' : '') + '</div>'; }).join('') : '<span class="xs muted">Zatiaľ žiadne – napr. „beriem náhradnú batériu“ alebo „kábel na rameno je pokazený“.</span>') +
+    (canAdd ? '<div class="row" style="gap:8px"><input class="inp" style="flex:1" maxlength="500" placeholder="Pridať poznámku…" value="' + esc(S.f['nt_' + s.date] || '') + '" data-k="nt_' + s.date + '" aria-label="Nová poznámka"><button class="btn sm" data-a="noteAdd" data-d="' + s.date + '">Pridať</button></div>' : '') + '</div>';
 }
 
 // ---------- ARCHÍV SLUŽIEB ----------
@@ -825,6 +857,7 @@ function vArchive() {
           return '<div class="slot"><div class="nm"><b>' + p.name + '</b><span class="tag">' + p.tag + '</span>' + (tr ? '<span class="trainb">🎓 ' + esc(tr) + ' · zaúčal sa</span>' : '') + '</div><div class="row" style="gap:6px;justify-content:flex-end">' + who + '</div></div>';
         }).join('') + '</div></section>');
     });
+    h.push(vNotes(s, false));
     return '<div class="stack">' + h.join('') + '</div>';
   }
   h.push('<div class="between" style="align-items:center"><h1>Archív</h1><button class="btn ghost sm" data-a="archClose">← Rozpis</button></div>');
@@ -850,7 +883,8 @@ function vArchive() {
 function vSlot(s, k) {
   const p = PK[k.slice(2)], person = s.slots[k], st = s.st[k] || {}, me = ME().name, key = s.date + '|' + k;
   const seeking = !!(person && st.seek);
-  let left = '<div class="nm"><b>' + p.name + (p.req ? '<span class="req">*</span>' : '') + '</b><span class="tag">' + p.tag + '</span>' +
+  const rq = isReq(s, p.key);
+  let left = '<div class="nm"><b>' + p.name + (rq ? '<span class="req">*</span>' : '') + '</b><span class="tag">' + p.tag + '</span>' +
     (!person && st.freed ? '<span class="freed">Uvoľnené · ' + esc(st.freed) + ' nemôže</span>' : '') +
     (seeking ? '<span class="seekb">↻ hľadá náhradu</span>' : '') +
     (!person && draftFor(key) ? '<span class="sugg">návrh: ' + esc(draftFor(key).name) + '</span>' : '') +
@@ -858,10 +892,10 @@ function vSlot(s, k) {
   let right;
   if (!person) {
     const block = isCons() ? 'cons' : canServe(me, s, k);
-    if (isAdmin()) right = '<button class="signup' + (p.req ? ' reqm' : '') + '" data-a="pick" data-key="' + key + '">+ Obsadiť</button>';
+    if (isAdmin()) right = '<button class="signup' + (rq ? ' reqm' : '') + '" data-a="pick" data-key="' + key + '">+ Obsadiť</button>';
     else if (!block && !openOk(s.date)) right = '<span class="free">od ' + dds(openFromC(s.date)) + '</span>';
-    else if (!block) right = '<button class="signup' + (p.req ? ' reqm' : '') + '" data-a="sign" data-key="' + key + '">+ Zapísať sa</button>';
-    else right = '<span class="free' + (p.req ? ' reqm' : '') + '">voľné</span>';
+    else if (!block) right = '<button class="signup' + (rq ? ' reqm' : '') + '" data-a="sign" data-key="' + key + '">+ Zapísať sa</button>';
+    else right = '<span class="free' + (rq ? ' reqm' : '') + '">voľné</span>';
   } else {
     const parts = [];
     if (absentOn(person, s.date)) parts.push('<span class="warnchip">Nemôže</span>');
@@ -908,7 +942,7 @@ function vJa() {
       '<button class="link xs" style="align-self:flex-start;color:var(--mu)" data-a="leave" data-keys="' + esc(g.keys.join(',')) + '">' + (canLeave ? 'Odhlásiť sa zo služby' : 'Uvoľniť pozíciu aj bez náhrady') + '</button>' +
       '</div>');
   });
-  if (!isCons()) h.push('<button class="link small" style="align-self:flex-start" data-a="myHist">Moje odslúžené služby →</button>');
+  if (!isCons()) h.push(vJaStats());
 
   // nemôžem
   const mine = B().absences.filter(a => a.name === me.name);
@@ -949,6 +983,8 @@ function vTim() {
     : v === 'technika' && isAdmin() ? '<button class="btn ghost sm" data-a="techEdit">+ Pridať</button>' : '';
   h.push('<div class="between"><h1>Tím</h1>' + btn + '</div>');
   h.push(chipRow(views, v, 'timView', true));
+  const nreq = isAdmin() ? (B().requests || []).length : 0;
+  if (nreq && v !== 'zrucnosti') h.push('<button class="seekcard" data-a="timView" data-v="zrucnosti" style="flex-direction:row;align-items:center;gap:10px;text-align:left;width:100%;cursor:pointer"><span style="flex:1;font-size:14px;font-weight:700;color:#FFF7D6">' + nreq + ' ' + (nreq === 1 ? 'žiadosť čaká' : nreq < 5 ? 'žiadosti čakajú' : 'žiadostí čaká') + ' na schválenie</span><span class="small" style="color:#E8D9A0">Zručnosti →</span></button>');
   if (v === 'nemozem') h.push(vTimAbs());
   else if (v === 'emaily') h.push(vTimMail());
   else if (v === 'zrucnosti') h.push(vTimSkills());
@@ -959,7 +995,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.9.4';
+const APP_VERSION = '2.10.0';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
@@ -1001,14 +1037,18 @@ function vTimMail() {
     num('openWeeks', 'Otvorený zápis – koľko nedieľ dopredu', 'Od aktuálnej nedele vrátane. Ďalej sa môže zapísať len admin. 0 = bez obmedzenia.') +
     tog('autoSundays', 'Dopĺňať nedele automaticky', 'chýbajúce nedele v okne zápisu pribudnú samy') +
     txt('streamOrg', 'Názov streamu – stredná časť', 'Téma - Rečník | <b>toto</b> | Nedeľa 23.11.2026') + '</div>');
+  h.push('<span class="lbl">TYPY PODUJATÍ</span><div class="card" style="padding:0">' + svcTypes().map((t, i) => '<button class="arow" data-a="typeEdit" data-i="' + i + '"><span class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:14px;font-weight:600">' + esc(t.name) + '</span><span class="xs muted">' + (t.halves === 2 ? '2 polovice · ' + esc(t.t1) + ' / ' + esc(t.t2) : 'celé · ' + esc(t.t1)) + ' · povinné: ' + esc(t.req.length ? t.req.map(k => PK[k].short || PK[k].name).join(', ') : 'žiadne') + '</span></span>' + IC.chev + '</button>').join('') +
+    '<button class="arow" data-a="typeEdit" style="color:#38BDF8;font-weight:600;font-size:14px">+ Nový typ podujatia</button></div>');
+  h.push('<span class="lbl">VÝZVY NA VOĽNÉ MIESTA</span><div class="card pad stack" style="gap:10px">' + tog('freeOn', 'Deň pred podujatím', 'ak chýba obsadenie, príde výzva tým, čo môžu') + num('freeHour', 'Predvolená hodina (0–23)', 'každý si ju môže zmeniť v Ja → Upozornenia') +
+    tog('soonOn', 'Hodinu pred začiatkom', 'ak stále chýba povinná pozícia') + '</div>');
   h.push('<span class="lbl">PRIPOMIENKY PRED SLUŽBOU</span><div class="card pad stack" style="gap:12px">' + tog('remindOn', 'Posielať pripomienky', 'každému, kto má službu') +
-    '<div class="grid2">' + num('remindDays', 'Koľko dní vopred') + num('hour', 'O koľkej (0–23)') + '</div></div>');
+    '<div class="grid2">' + num('remindDays', 'Koľko dní vopred') + num('hour', 'O koľkej (0–23)') + '</div><span class="xs dim">Predvolené – každý si to môže zmeniť v Ja → Upozornenia.</span></div>');
   h.push('<span class="lbl">UPOZORNENIA</span><div class="card" style="padding:4px 14px">' +
     tog('nConfirm', 'Pripomenúť potvrdenie účasti', 'ak človek nepotvrdil') +
     tog('nChange', 'Zmena v mojich službách', 'presun adminom, prebratie služby') +
     tog('nSeek', 'Hľadá sa náhrada → tímu', 'e-mail ľuďom, ktorí môžu zastúpiť') +
     tog('nAbsence', 'Niekto nemôže → adminom', 'aj keď sa niekto odhlási') +
-    tog('nMissing', 'Chýbajúce obsadenie → adminom', 'povinné pozície (Strih, Hlavná, Bočná)') +
+    tog('nMissing', 'Chýbajúce obsadenie → adminom', 'povinné pozície podľa podujatia') +
     tog('nPublish', 'Zverejnený rozpis → ľuďom', 'po zverejnení návrhu z generátora') +
     tog('nRequest', 'Žiadosti a feedback → adminom', 'zmena preferencií, „Niečo nefungovalo?“') + '</div>');
   h.push('<div class="card pad stack" style="gap:12px"><div class="grid2">' + num('confirmDays', 'Potvrdenie – dní vopred') + num('missingDays', 'Chýbajúce – dní vopred', '+ ešte 2 dni vopred') + '</div>' +
@@ -1090,7 +1130,7 @@ const SHEETS = {
     return h.join('');
   },
   myHist() {
-    const d = S.myHist, h = ['<div class="stack" style="gap:10px"><h3>Moje odslúžené služby</h3><span class="small muted">Posledných 12 mesiacov.</span>'];
+    const d0 = S.myHist, d = d0 ? { items: myHistItems(), err: d0.err } : null, h = ['<div class="stack" style="gap:10px"><h3>Moje odslúžené služby</h3><span class="small muted">Posledných 12 mesiacov.</span>'];
     if (!d) h.push('<div class="empty">Načítavam…</div>');
     else if (d.err) h.push('<div class="empty">' + esc(d.err) + '</div>');
     else if (!d.items.length) h.push('<div class="empty">Za posledný rok tu zatiaľ nič nie je.</div>');
@@ -1126,21 +1166,43 @@ const SHEETS = {
   },
   svc(sh) {
     const s = sh.date ? svcOf(sh.date) : null;
-    const typ = fval('sTyp', svcType(s)), one = fval('sOne', typ !== 'Bohoslužba');
+    const typ = fval('sTyp', svcType(s)), td = typeDef(typ), one = fval('sOne', td ? td.halves === 1 : true), req = svcFormReq(s, typ);
     return '<div class="stack" style="gap:12px"><h3>' + (s ? 'Podujatie ' + ddy(s.date) : 'Pridať podujatie') + '</h3>' +
       (s ? '' : '<label class="fld">Dátum<input id="sDate" class="inp" type="date" min="' + B().today + '" value="' + esc(fval('sDate', '')) + '" data-k="sDate"></label>') +
-      '<label class="fld">Typ podujatia<select id="sTyp" class="inp" data-k="sTyp" data-rerender="1">' + SVC_TYPES.concat(['Iné podujatie']).map(t => '<option' + (typ === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+      '<div class="fld">Typ podujatia<div class="chips" style="margin-top:6px">' + svcTypes().map(t => t.name).concat(['Iné podujatie']).map(t => '<button class="chipbtn' + (typ === t ? ' on' : '') + '" data-a="svcTyp" data-v="' + esc(t) + '" aria-pressed="' + (typ === t) + '">' + esc(t) + '</button>').join('') + '</div></div>' +
       (typ === 'Iné podujatie' ? '<label class="fld">Názov podujatia<input id="sAkcia" class="inp" maxlength="60" placeholder="napr. Krst, Koncert…" value="' + esc(fval('sAkcia', s && svcType(s) === 'Iné podujatie' ? s.akcia : '')) + '" data-k="sAkcia"></label>' : '') +
-      '<div class="grid2"><label class="fld">' + (s && !s.halves.find(x => x.h === 2) || (!s && one) ? 'Čas' : '1. polovica') + '<input id="sT1" class="inp" type="time" value="' + esc(fval('sT1', s ? halfTime(s, 1) : '10:00')) + '" data-k="sT1"></label>' +
-      ((s ? s.halves.find(x => x.h === 2) : !one) ? '<label class="fld">2. polovica<input id="sT2" class="inp" type="time" value="' + esc(fval('sT2', s ? halfTime(s, 2) : '11:10')) + '" data-k="sT2"></label>' : '') + '</div>' +
+      '<div class="grid2"><label class="fld">' + (s && !s.halves.find(x => x.h === 2) || (!s && one) ? 'Čas' : '1. polovica') + '<input id="sT1" class="inp" type="time" value="' + esc(fval('sT1', s ? halfTime(s, 1) : (td && td.t1) || '10:00')) + '" data-k="sT1"></label>' +
+      ((s ? s.halves.find(x => x.h === 2) : !one) ? '<label class="fld">2. polovica<input id="sT2" class="inp" type="time" value="' + esc(fval('sT2', s ? halfTime(s, 2) : (td && td.t2) || '11:10')) + '" data-k="sT2"></label>' : '') + '</div>' +
       (s ? '' : '<label class="check"><input type="checkbox" data-k="sOne" data-rerender="1"' + (one ? ' checked' : '') + '> Len jedna časť (bez 2. polovice)</label>') +
       (s && s.halves.find(x => x.h === 1) ? (s.halves.find(x => x.h === 2)
         ? '<button class="btn sub sm full" data-a="svcHalf" data-v="0">Len jedna časť – zrušiť 2. polovicu</button>'
         : '<button class="btn ghost sm full" data-a="svcHalf" data-v="1">+ Pridať 2. polovicu</button>') : '') +
+      '<div class="fld">Povinné pozície<span class="xs dim" style="display:block;margin:2px 0 6px">Predvolené podľa typu – pri tomto podujatí ich môžeš zmeniť.</span>' + reqChips('sReq_', req, 'sReqTog') + '</div>' +
       (s ? '<label class="fld">Poznámka pre tím (zobrazí sa v rozpise aj v pripomienke)<textarea id="sNote" class="inp" rows="2" data-k="sNote">' + esc(fval('sNote', s.note || '')) + '</textarea></label>' +
         '<div class="grid2"><label class="fld">Téma kázne<input id="sTema" class="inp" maxlength="140" value="' + esc(fval('sTema', s.tema || '')) + '" data-k="sTema"></label><label class="fld">Rečník<input id="sRec" class="inp" maxlength="80" value="' + esc(fval('sRec', s.recnik || '')) + '" data-k="sRec"></label></div><span class="xs dim" style="margin-top:-6px">Do názvu streamu na Nástenke.</span>' : '') +
       '<button class="btn full" data-a="svcSave">' + (s ? 'Uložiť' : 'Pridať') + '</button>' +
       (s ? '<button class="btn danger full" data-a="svcDel">Zmazať podujatie</button>' : '') + '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  typeEdit(sh) {
+    const t = typeForm();
+    return '<div class="stack" style="gap:12px"><h3>' + (sh.i >= 0 ? 'Typ podujatia' : 'Nový typ podujatia') + '</h3>' +
+      '<label class="fld">Názov<input id="tName" class="inp" maxlength="40" placeholder="napr. Krst, Koncert…" value="' + esc(t.name) + '" data-k="tName"></label>' +
+      '<div class="fld">Časti<div class="chips" style="margin-top:6px">' + [[1, 'Celé podujatie'], [2, '2 polovice']].map(([v, l]) => '<button class="chipbtn' + (t.halves === v ? ' on' : '') + '" data-a="tHalves" data-v="' + v + '">' + l + '</button>').join('') + '</div></div>' +
+      '<div class="grid2"><label class="fld">' + (t.halves === 2 ? '1. polovica' : 'Začiatok') + '<input id="tT1" class="inp" type="time" value="' + esc(t.t1) + '" data-k="tT1"></label>' +
+      (t.halves === 2 ? '<label class="fld">2. polovica<input id="tT2" class="inp" type="time" value="' + esc(t.t2) + '" data-k="tT2"></label>' : '') + '</div>' +
+      '<div class="fld">Povinné pozície<div style="margin-top:6px">' + reqChips('tReq_', t.req, 'tReqTog') + '</div></div>' +
+      '<span class="xs dim">Platí pre nové podujatia tohto typu a pre tie, pri ktorých si povinné pozície nemenil.</span>' +
+      '<button class="btn full" data-a="typeSave">Uložiť</button>' + (sh.i >= 0 && svcTypes().length > 1 ? '<button class="btn danger full" data-a="typeDel">Zmazať typ</button>' : '') +
+      '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  freeCall(sh) {
+    const s = svcOf(sh.date), free = keysOf(s).filter(k => !s.slots[k]);
+    const by = {}; free.forEach(k => (by[k.slice(2)] = by[k.slice(2)] || []).push(k[0]));
+    const txt = POS.filter(p => by[p.key]).map(p => p.name + (s.halves.length === 1 || p.once ? '' : by[p.key].length === 2 ? ' (obe)' : ' (' + by[p.key][0] + '.)')).join(', ');
+    return '<div class="stack" style="gap:12px"><h3>Výzva na voľné miesta</h3><span class="small muted">' + dayN(s.date) + ' ' + ddy(s.date) + ' · voľné: <b style="color:var(--tx)">' + esc(txt) + '</b></span>' +
+      '<span class="xs muted" style="line-height:1.45">Dostanú ju tí, ktorí niektorú z voľných pozícií vedia samostatne, nemajú ju na ✕ a v tej polovici neslúžia ani nemajú Nemôžem.</span>' +
+      '<label class="fld">Správa (nepovinné)<textarea id="fcMsg" class="inp" rows="2" maxlength="300" placeholder="napr. Prosím, kto môže, nech sa zapíše – ďakujem!" data-k="fcMsg">' + esc(fval('fcMsg', '')) + '</textarea></label>' +
+      '<button class="btn full" data-a="freeCallDo">Poslať výzvu</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
   },
   absFor() {
     const team = B().team.filter(m => m.active);
@@ -1173,13 +1235,7 @@ const A = {
   archPick(d) { S.archDate = d.d; render(); window.scrollTo(0, 0); },
   archBack() { S.archDate = null; render(); },
   histMore() { loadHist(true); render(); },
-  myHist() {
-    S.myHist = null; openSheet('myHist');
-    // dnešná služba, ktorá už skončila (server ju pridá až od zajtra)
-    const today = B().today, gs = myGroups().filter(g => g.s.date === today && groupOver(g));
-    const extra = gs.length ? [{ date: today, akcia: gs[0].s.akcia, two: !!gs[0].s.halves.find(x => x.h === 2), pos: [].concat.apply([], gs.filter(g => !g.train).map(g => g.ks)), train: [].concat.apply([], gs.filter(g => g.train).map(g => g.ks)), rating: 0 }] : [];
-    api('myHistory', {}).then(d => { S.myHist = { items: extra.concat(d.items.filter(x => x.date !== today)) }; }).catch(e => { S.myHist = { items: extra, err: extra.length ? '' : e.message }; }).then(render);
-  },
+  myHist() { openSheet('myHist'); if (!S.myHist) loadMyHist(); },
   newsArch() { S.newsArch = null; S.naOpen = null; openSheet('newsArch'); loadNewsArch(false); },
   naMore() { loadNewsArch(true); },
   naOpen(d) { S.naOpen = S.naOpen === d.id ? null : d.id; render(); },
@@ -1290,10 +1346,17 @@ const A = {
 
   // profil
   notifMode(d) {
-    const off = (ME().off || []).filter(x => x !== 'email');
-    if (d.v === 'push') off.push('email');
+    const off = (ME().off || []).filter(x => x !== 'email' && x !== 'mailon');
+    if (d.v === 'both') off.push('mailon');
     ME().off = off; render();
     call('profile', { off }, { local: () => {} });
+  },
+  ntSoon() { const t = ntimeCur(); S.f.ntS = !t.s; render(); },
+  ntSave() {
+    const t = ntimeCur(), nt = { rd: t.rd, rh: t.rh, fh: t.fh, s: !!t.s };
+    ['ntRd', 'ntRh', 'ntFh', 'ntS'].forEach(k => delete S.f[k]);
+    ME().ntime = nt; render();
+    call('profile', { ntime: nt }, { local: (b) => { b.me.ntime = nt; } });
   },
   notif(d) {
     const off = (ME().off || []).slice(), i = off.indexOf(d.k);
@@ -1337,18 +1400,46 @@ const A = {
 
   // bohoslužby
   svcAdd() { clearF('s'); openSheet('svc', { date: '' }); },
+  svcTyp(d) { ['sT1', 'sT2', 'sOne'].concat(POS.map(p => 'sReq_' + p.key)).forEach(k => delete S.f[k]); S.f.sTyp = d.v; render(); },
+  sReqTog(d) { const sh = S.sheet, s = sh.date ? svcOf(sh.date) : null, cur = svcFormReq(s, fval('sTyp', svcType(s))); S.f['sReq_' + d.k] = cur.indexOf(d.k) < 0; render(); },
+  tReqTog(d) { const t = typeForm(); S.f['tReq_' + d.k] = t.req.indexOf(d.k) < 0; render(); },
+  tHalves(d) { S.f.tHalves = +d.v; render(); },
+  typeEdit(d) { clearF('t'); openSheet('typeEdit', { i: d.i === undefined ? -1 : +d.i }); },
+  typeSave() {
+    const sh = S.sheet, list = svcTypes().map(t => Object.assign({}, t)), t = typeForm();
+    if (!t.name.trim()) return toast('Doplň názov.', 'warn');
+    if (list.some((x, i) => i !== sh.i && x.name.toLowerCase() === t.name.trim().toLowerCase())) return toast('Taký typ už existuje.', 'warn');
+    const item = { name: t.name.trim(), req: t.req, halves: t.halves, t1: t.t1, t2: t.halves === 2 ? t.t2 : '' };
+    if (sh.i >= 0) list[sh.i] = item; else list.push(item);
+    clearF('t'); call('typesSave', { types: list }, { local: (b) => { b.cfg.types = list; } });
+  },
+  typeDel() {
+    const sh = S.sheet, list = svcTypes().filter((x, i) => i !== sh.i);
+    if (!list.length) return toast('Nechaj aspoň jeden typ.', 'warn');
+    ask('Zmazať typ podujatia?', 'Typ „' + esc(svcTypes()[sh.i].name) + '“ zmizne z výberu. Existujúce podujatia ostanú, ich povinné pozície sa budú riadiť predvolenými.', 'Zmazať', () => call('typesSave', { types: list }, { local: (b) => { b.cfg.types = list; } }), true);
+  },
+  freeCall() { clearF('fc'); openSheet('freeCall', { date: S.date }); },
+  freeCallDo() { const date = S.sheet.date, msg = fval('fcMsg', ''); clearF('fc'); call('freeCall', { date, msg }); },
+  noteAdd(d) {
+    const t = String(S.f['nt_' + d.d] || '').trim();
+    if (!t) return toast('Napíš poznámku.', 'warn');
+    delete S.f['nt_' + d.d];
+    call('noteAdd', { date: d.d, text: t }, { local: (b) => { const x = b.services.find(y => y.date === d.d); if (x) (x.notes = x.notes || []).push({ id: 'tmp', name: ME().name, text: t, at: new Date().toISOString() }); } });
+  },
+  noteDel(d) { ask('Zmazať poznámku?', 'Poznámka zmizne pre všetkých.', 'Zmazať', () => call('noteDelete', { id: d.id }, { local: (b) => { b.services.forEach(x => { if (x.notes) x.notes = x.notes.filter(n => n.id !== d.id); }); if (S.hist) S.hist.items.forEach(x => { if (x.notes) x.notes = x.notes.filter(n => n.id !== d.id); }); } }), true); },
   svcEdit() { clearF('s'); openSheet('svc', { date: S.date }); },
   svcSave() {
     const sh = S.sheet;
     if (sh.date) {
       const s = svcOf(sh.date);
-      const p = { date: sh.date, akcia: svcAkcia(fval('sTyp', svcType(s)), s), t1: fval('sT1', halfTime(s, 1)), t2: fval('sT2', halfTime(s, 2)), note: fval('sNote', s.note), tema: fval('sTema', s.tema || ''), recnik: fval('sRec', s.recnik || '') };
+      const typ = fval('sTyp', svcType(s));
+      const p = { date: sh.date, akcia: svcAkcia(typ, s), t1: fval('sT1', halfTime(s, 1)), t2: fval('sT2', halfTime(s, 2)), note: fval('sNote', s.note), tema: fval('sTema', s.tema || ''), recnik: fval('sRec', s.recnik || ''), req: svcFormReq(s, typ) };
       clearF('s');
-      call('serviceSave', p, { local: (b) => { const x = b.services.find(y => y.date === p.date); x.akcia = p.akcia; x.note = p.note; x.tema = p.tema; x.recnik = p.recnik; x.halves.forEach(h => { h.time = h.h === 1 ? p.t1 : p.t2; }); } });
+      call('serviceSave', p, { local: (b) => { const x = b.services.find(y => y.date === p.date); x.akcia = p.akcia; x.note = p.note; x.tema = p.tema; x.recnik = p.recnik; x.req = p.req; x.halves.forEach(h => { h.time = h.h === 1 ? p.t1 : p.t2; }); } });
     } else {
       if (!S.f.sDate) return toast('Vyber dátum.', 'warn');
-      const typ = fval('sTyp', 'Bohoslužba');
-      call('serviceAdd', { date: S.f.sDate, akcia: svcAkcia(typ, null), t1: fval('sT1', '10:00'), t2: fval('sT2', '11:10'), oneHalf: fval('sOne', typ !== 'Bohoslužba') }).then(r => { if (r && r.date) S.date = r.date; render(); });
+      const typ = fval('sTyp', mainType()), td = typeDef(typ);
+      call('serviceAdd', { date: S.f.sDate, akcia: svcAkcia(typ, null), t1: fval('sT1', (td && td.t1) || '10:00'), t2: fval('sT2', (td && td.t2) || '11:10'), oneHalf: fval('sOne', td ? td.halves === 1 : true), req: svcFormReq(null, typ) }).then(r => { if (r && r.date) S.date = r.date; render(); });
     }
   },
   limReq() {
@@ -1416,8 +1507,8 @@ function segRow(items, cur, act) {
 function reqCard() {
   const r = B().requests || [];
   if (!isAdmin() || !r.length) return '';
-  return '<div class="reqcard"><span style="font-size:12px;font-weight:800;letter-spacing:.1em;color:#FDE68A">ŽIADOSTI O ZMENU PREFERENCIÍ</span>' +
-    r.map(x => '<div class="row" style="gap:8px"><span style="font-size:13px;flex:1;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + (x.pos === 'limit' ? 'ako často: ' + esc(limTxt.apply(null, parseLimC(x.pref))) : esc(PK[x.pos].name) + ': ' + PREF[x.pref][0] + ' ' + PREF[x.pref][1]) + '</span>' +
+  return '<div class="reqcard"><span style="font-size:12px;font-weight:800;letter-spacing:.1em;color:#FDE68A">ŽIADOSTI ČLENOV</span>' +
+    r.map(x => '<div class="row" style="gap:8px"><span style="font-size:13px;flex:1;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + (x.pos === 'limit' ? 'ako často: ' + esc(limTxt.apply(null, parseLimC(x.pref))) : /^lvl/.test(x.pref) ? esc(PK[x.pos].name) + ': ' + (x.pref === 'lvl1' ? '🎓 chce sa zaučiť' : '✓ chce slúžiť samostatne') : esc(PK[x.pos].name) + ': ' + PREF[x.pref][0] + ' ' + PREF[x.pref][1]) + '</span>' +
       '<button class="btn xs" style="width:36px;height:36px;padding:0;background:#34D399" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="1" aria-label="Schváliť">✓</button>' +
       '<button class="btn sub xs" style="width:36px;height:36px;padding:0" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="0" aria-label="Zamietnuť">✕</button></div>').join('') + '</div>';
 }
@@ -1478,24 +1569,90 @@ function vJaPrefs() {
     limPicker('jaLim', sk.max, sk.weeks) +
     (changed ? '<button class="btn sm full" data-a="limReq">Poslať adminovi</button>' : '') + '</div>' +
     POS.map(p => {
-      const cur = sk[p.key].pref, pend = (reqs.find(r => r.pos === p.key) || {}).pref;
-      return '<div class="between" style="min-height:40px"><span class="stack" style="gap:1px"><span style="font-size:14px;font-weight:600">' + p.name + '</span><span class="xs muted">' + LV[sk[p.key].lvl] + (pend ? ' · <span style="color:#FDE68A">čaká na schválenie</span>' : '') + '</span></span><div class="pref">' +
-        PREF_ORDER.map(k => '<button class="' + (cur === k ? 'on ' + k : '') + (pend === k ? ' pend' : '') + '" data-a="prefReq" data-pos="' + p.key + '" data-p="' + k + '" aria-label="' + PREF[k][1] + '" title="' + PREF[k][1] + '">' + PREF[k][0] + '</button>').join('') + '</div></div>';
+      const cur = sk[p.key].pref, pend = (reqs.find(r => r.pos === p.key && !/^lvl/.test(r.pref)) || {}).pref, lv = sk[p.key].lvl;
+      const lreq = reqs.find(r => r.pos === p.key && /^lvl/.test(r.pref));
+      const lvBtn = lreq ? '<button class="link xs" style="color:#FDE68A;align-self:flex-start" data-a="lvlCancel" data-pos="' + p.key + '">⏳ ' + (lreq.pref === 'lvl1' ? 'žiadosť o zaúčanie' : 'žiadosť slúžiť samostatne') + ' čaká · zrušiť</button>'
+        : lv === 0 ? '<button class="link xs" style="color:#38BDF8;align-self:flex-start" data-a="lvlReq" data-pos="' + p.key + '" data-l="1">🎓 Chcem sa zaučiť</button>'
+        : lv === 1 ? '<button class="link xs" style="color:#38BDF8;align-self:flex-start" data-a="lvlReq" data-pos="' + p.key + '" data-l="2">✓ Chcem slúžiť samostatne</button>' : '';
+      return '<div class="stack" style="gap:2px"><div class="between" style="min-height:40px"><span class="stack" style="gap:1px"><span style="font-size:14px;font-weight:600">' + p.name + '</span><span class="xs muted">' + LV[lv] + (pend ? ' · <span style="color:#FDE68A">čaká na schválenie</span>' : '') + '</span></span><div class="pref">' +
+        PREF_ORDER.map(k => '<button class="' + (cur === k ? 'on ' + k : '') + (pend === k ? ' pend' : '') + '" data-a="prefReq" data-pos="' + p.key + '" data-p="' + k + '" aria-label="' + PREF[k][1] + '" title="' + PREF[k][1] + '">' + PREF[k][0] + '</button>').join('') + '</div></div>' + lvBtn + '</div>';
     }).join('') +
     '<div class="legend" style="padding-top:6px;border-top:1px solid var(--line2)"><span>★ hlavná</span><span>• bežne</span><span>↓ len v núdzi</span><span>✕ nechcem</span></div></div>';
 }
 function vJaNotif() {
   const me = ME(), off = me.off || [];
   const tg = (k, l, sub, on, dis) => '<button class="tg" data-a="notif" data-k="' + k + '"' + (dis ? ' disabled style="opacity:.45"' : '') + '><span class="t">' + l + '<small>' + sub + '</small></span><span class="track' + (on ? ' on' : '') + '"></span></button>';
-  const mailOff = off.indexOf('email') >= 0, c = B().cfg || {};
-  // Kanál: push + e-mail, alebo len push (e-maily vypnuté). Typy nižšie platia pre oba kanály.
+  const mailOn = off.indexOf('mailon') >= 0, strict = off.indexOf('email') >= 0, c = B().cfg || {};
+  const devs = (n) => n + (n === 1 ? ' zariadenie' : n < 5 ? ' zariadenia' : ' zariadení');
+  // Kanál: predvolene len push (kým nemáš push, chodia e-maily), alebo push + e-mail.
   const mode = c.push ? '<span class="lbl" style="display:block;padding:12px 0 6px">AKO POSIELAŤ</span><div class="chips">' +
-      [['both', 'Push + e-mail', !mailOff], ['push', 'Len push', mailOff]].map(([v, l, on]) => '<button class="chipbtn' + (on ? ' on' : '') + '" data-a="notifMode" data-v="' + v + '" aria-pressed="' + on + '">' + l + '</button>').join('') + '</div>' +
-      '<span class="xs muted" style="display:block;padding:6px 0 4px">' + (mailOff ? 'E-maily ti nebudú chodiť' + (me.push ? ', upozornenia dostaneš ako push na ' + me.push + (me.push === 1 ? ' zariadenie' : me.push < 5 ? ' zariadenia' : ' zariadení') + '.' : ' – <b style="color:#FCA5A5">a push nemáš zapnutý na žiadnom zariadení, takže ti nepríde nič.</b> Zapni ho vyššie.') : 'Upozornenia dostaneš ako push' + (me.push ? '' : ' (keď ho zapneš)') + ' aj na e-mail ' + esc(me.email || '–') + '.') + '</span>'
-    : tg('email', 'Posielať mi e-maily', esc(me.email), !mailOff);
+      [['push', 'Len push', !mailOn], ['both', 'Push + e-mail', mailOn]].map(([v, l, on]) => '<button class="chipbtn' + (on ? ' on' : '') + '" data-a="notifMode" data-v="' + v + '" aria-pressed="' + on + '">' + l + '</button>').join('') + '</div>' +
+      '<span class="xs muted" style="display:block;padding:6px 0 4px;line-height:1.45">' + (mailOn ? 'Upozornenia dostaneš ako push' + (me.push ? ' na ' + devs(me.push) : ' (keď ho zapneš)') + ' aj na e-mail ' + esc(me.email || '–') + '.'
+        : me.push ? 'Upozornenia ti chodia ako push na ' + devs(me.push) + ', e-maily nie.'
+        : strict ? '<b style="color:#FCA5A5">Push nemáš zapnutý a e-maily máš vypnuté – nepríde ti nič.</b> Zapni push vyššie.'
+        : 'Push zatiaľ nemáš zapnutý, preto ti upozornenia chodia e-mailom. Keď ho zapneš vyššie, e-maily prestanú.') + '</span>'
+    : tg('email', 'Posielať mi e-maily', esc(me.email), !strict);
   return vJaPush() + '<h2>Upozornenia</h2><div class="card" style="padding:4px 14px 8px">' + mode +
     '<span class="lbl" style="display:block;padding:14px 0 2px">ČO POSIELAŤ</span>' +
-    NOTIF.filter(n => !(isCons() && (n[0] === 'remind' || n[0] === 'confirm' || n[0] === 'publish'))).map(([k, l, sub]) => tg(k, l, sub, off.indexOf(k) < 0, !c.push && mailOff)).join('') + '</div>';
+    NOTIF.filter(n => !(isCons() && (n[0] === 'remind' || n[0] === 'confirm' || n[0] === 'publish' || n[0] === 'free'))).map(([k, l, sub]) => tg(k, l, sub, off.indexOf(k) < 0, !c.push && strict)).join('') + '</div>' +
+    (isCons() ? '' : vJaTimes());
+}
+// ---------- moje štatistiky ----------
+function loadMyHist() {
+  if (S.myHistLoading) return;
+  S.myHistLoading = true;
+  api('myHistory', {}).then(d => { S.myHist = d; }).catch(e => { S.myHist = { items: [], err: e.message }; }).then(() => { S.myHistLoading = false; render(); });
+}
+function myHistItems() {
+  const today = B().today, gs = myGroups().filter(g => g.s.date === today && groupOver(g));
+  const extra = gs.length ? [{ date: today, akcia: gs[0].s.akcia, two: !!gs[0].s.halves.find(x => x.h === 2), pos: [].concat.apply([], gs.filter(g => !g.train).map(g => g.ks)), train: [].concat.apply([], gs.filter(g => g.train).map(g => g.ks)), rating: 0 }] : [];
+  return extra.concat(((S.myHist && S.myHist.items) || []).filter(x => x.date !== today));
+}
+function vJaStats() {
+  if (!S.myHist) { loadMyHist(); return '<h2>Moje štatistiky</h2><div class="card pad"><span class="small muted">Načítavam…</span></div>'; }
+  const it = myHistItems(), now = dOf(B().today), months = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ k: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2), l: MON[d.getMonth()].slice(0, 3), n: 0 }); }
+  it.forEach(x => { const m = months.find(y => y.k === x.date.slice(0, 7)); if (m) m.n++; });
+  const max = Math.max.apply(null, months.map(m => m.n).concat([1])), pos = {}, half = { 1: 0, 2: 0, b: 0 };
+  let tr = 0;
+  it.forEach(x => {
+    x.pos.map(k => k.slice(2)).filter((k, i, a) => a.indexOf(k) === i).forEach(k => { pos[k] = (pos[k] || 0) + 1; });
+    if (x.train.length) tr++;
+    const hs = {}; x.pos.concat(x.train).forEach(k => { if (!PK[k.slice(2)].once) hs[k[0]] = 1; });
+    if (x.two && hs[1] && hs[2]) half.b++; else if (x.two && hs[2]) half[2]++; else if (x.two && hs[1]) half[1]++;
+  });
+  const rated = it.filter(x => x.rating), avg = rated.length ? Math.round(rated.reduce((a, x) => a + x.rating, 0) / rated.length * 10) / 10 : 0;
+  const tavg = (S.myHist && S.myHist.teamAvg) || 0, thisM = months[11].n;
+  const pmax = Math.max.apply(null, Object.keys(pos).map(k => pos[k]).concat([1]));
+  const tile = (v, l, c) => '<div class="card pad stack" style="gap:2px;padding:12px"><b class="mono" style="font-size:22px;color:' + (c || 'var(--tx)') + '">' + v + '</b><span class="xs muted">' + l + '</span></div>';
+  return '<h2>Moje štatistiky</h2>' +
+    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">' + tile(it.length, 'služieb za rok', '#38BDF8') + tile(thisM, 'tento mesiac') + tile(avg ? FB_EMO[Math.round(avg) - 1] + ' ' + avg : '–', 'moje hodnotenie', '#C4B5FD') + '</div>' +
+    '<div class="card pad stack" style="gap:10px"><span class="xs muted">Služby po mesiacoch' + (tavg ? ' · priemer tímu ' + tavg + ' za rok, ty ' + it.length : '') + '</span>' +
+    '<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:96px">' + months.map(m => '<div class="stack" style="gap:3px;align-items:center;justify-content:flex-end;height:100%"><span class="mono" style="font-size:10px;color:var(--mu2)">' + (m.n || '') + '</span><i style="display:block;width:100%;border-radius:4px 4px 0 0;background:' + (m.n ? '#1EA7E6' : '#1A2638') + ';height:' + Math.max(3, Math.round(m.n / max * 64)) + 'px"></i></div>').join('') + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px">' + months.map(m => '<span style="font-size:9px;text-align:center;color:var(--mu)">' + m.l + '</span>').join('') + '</div>' +
+    (Object.keys(pos).length ? '<span class="xs muted" style="margin-top:6px">Pozície</span>' + POS.filter(p => pos[p.key]).map(p => '<div class="srow"><span style="font-size:13px;width:96px;flex-shrink:0">' + p.short + '</span>' + barH(pos[p.key] / pmax * 100, '#38BDF8') + '<span class="mono xs" style="width:24px;text-align:right">' + pos[p.key] + '</span></div>').join('') : '') +
+    (half.b + half[1] + half[2] ? '<span class="xs muted">Polovice: obe ' + half.b + '× · len 1. ' + half[1] + '× · len 2. ' + half[2] + '×' + (tr ? ' · zaúčanie ' + tr + '×' : '') + '</span>' : '') +
+    '<button class="link small" style="align-self:flex-start;margin-top:4px" data-a="myHist">Zoznam odslúžených služieb →</button></div>';
+}
+// Kedy chodia upozornenia – vlastný čas (predvolené z Nastavení).
+function ntimeCur() {
+  const d = (B().cfg || {}).ntimeDef || { rd: 1, rh: 18, fh: 19, s: true }, n = ME().ntime || {};
+  const g = (k) => n[k] != null ? n[k] : d[k];
+  return { rd: +fval('ntRd', g('rd')), rh: +fval('ntRh', g('rh')), fh: +fval('ntFh', g('fh')), s: fval('ntS', g('s')), def: d };
+}
+function vJaTimes() {
+  const t = ntimeCur(), off = ME().off || [], n = ME().ntime || {}, d = t.def;
+  const g = (k) => n[k] != null ? n[k] : d[k];
+  const changed = t.rd !== +g('rd') || t.rh !== +g('rh') || t.fh !== +g('fh') || !!t.s !== !!g('s');
+  const hours = (k, v) => '<select class="inp" data-k="' + k + '" data-rerender="1" style="width:auto;min-width:92px">' + Array.from({ length: 17 }, (_, i) => i + 6).map(h => '<option value="' + h + '"' + (h === v ? ' selected' : '') + '>' + h + ':00</option>').join('') + '</select>';
+  return '<h2>Kedy</h2><div class="card pad stack" style="gap:14px">' +
+    (off.indexOf('remind') < 0 && d.remindOn !== false ? '<div class="stack" style="gap:6px"><span style="font-size:14px;font-weight:600">Pripomienka služby</span><div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<select class="inp" data-k="ntRd" data-rerender="1" style="width:auto;min-width:150px">' + [[2, '2 dni vopred'], [1, 'deň vopred'], [0, 'v deň služby']].map(([v, l]) => '<option value="' + v + '"' + (v === t.rd ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
+      '<span class="small muted">o</span>' + hours('ntRh', t.rh) + '</div>' + (t.rd === 0 && t.rh >= 10 ? '<span class="xs" style="color:#FDE68A">Pozor – služba môže začínať skôr, ako príde pripomienka.</span>' : '') + '</div>' : '') +
+    (off.indexOf('free') < 0 ? '<div class="stack" style="gap:6px"><span style="font-size:14px;font-weight:600">Výzva na voľné miesta</span><div class="row" style="gap:8px"><span class="small muted">deň pred podujatím o</span>' + hours('ntFh', t.fh) + '</div>' +
+      '<button class="tg" data-a="ntSoon" style="padding:6px 0"><span class="t">Aj hodinu pred začiatkom<small>keď stále chýba povinná pozícia</small></span><span class="track' + (t.s ? ' on' : '') + '"></span></button></div>' : '') +
+    (changed ? '<button class="btn sm full" data-a="ntSave">Uložiť časy</button>' : '') +
+    '<span class="xs dim">Týka sa len pozícií, ktoré vieš samostatne a nemáš na ✕.</span></div>';
 }
 function vJaPush() {
   const c = B().cfg || {}, w = S.wrap, n = ME().push || 0;
@@ -1749,12 +1906,18 @@ Object.assign(A, {
 
   reqDecide(d) {
     const ok = d.ok === '1';
-    call('requestDecide', { id: d.id, ok }, { local: (b) => { const r = b.requests.find(x => x.id === d.id); b.requests = b.requests.filter(x => x.id !== d.id); if (ok && r && b.skills && b.skills[r.name]) { if (r.pos === 'limit') { const l = parseLimC(r.pref); b.skills[r.name].max = l[0]; b.skills[r.name].weeks = l[1]; } else b.skills[r.name][r.pos].pref = r.pref; } } });
+    call('requestDecide', { id: d.id, ok }, { local: (b) => { const r = b.requests.find(x => x.id === d.id); b.requests = b.requests.filter(x => x.id !== d.id); if (ok && r && b.skills && b.skills[r.name]) { if (r.pos === 'limit') { const l = parseLimC(r.pref); b.skills[r.name].max = l[0]; b.skills[r.name].weeks = l[1]; } else if (/^lvl/.test(r.pref)) b.skills[r.name][r.pos].lvl = Math.max(b.skills[r.name][r.pos].lvl, +r.pref.slice(3)); else b.skills[r.name][r.pos].pref = r.pref; } } });
   },
+  lvlReq(d) {
+    const n = +d.l, p = PK[d.pos];
+    ask(n === 1 ? 'Chceš sa zaučiť?' : 'Chceš slúžiť samostatne?', (n === 1 ? 'Admin dostane žiadosť, že sa chceš zaučiť na pozícii <b>' + esc(p.name) + '</b>. Keď ju schváli, budeš tam vedený ako „učí sa“ a môže ťa pridávať k skúsenejším.' : 'Admin dostane žiadosť, že na pozícii <b>' + esc(p.name) + '</b> už zvládneš slúžiť sám. Keď ju schváli, budeš tam vedený ako „samostatne“.'), 'Poslať žiadosť',
+      () => call('prefRequest', { pos: d.pos, lvl: n }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === d.pos && /^lvl/.test(r.pref))); b.requests.push({ id: 'tmp', name: ME().name, pos: d.pos, pref: 'lvl' + n }); } }));
+  },
+  lvlCancel(d) { call('prefRequest', { pos: d.pos, cancel: true }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === d.pos && /^lvl/.test(r.pref))); } }); },
   prefReq(d) {
-    const sk = mySk(), cur = sk && sk[d.pos].pref, pend = ((B().requests || []).find(r => r.name === ME().name && r.pos === d.pos) || {}).pref;
+    const sk = mySk(), cur = sk && sk[d.pos].pref, pend = ((B().requests || []).find(r => r.name === ME().name && r.pos === d.pos && !/^lvl/.test(r.pref)) || {}).pref;
     if (d.p === pend) return;
-    call('prefRequest', { pos: d.pos, pref: d.p }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === d.pos)); if (d.p !== cur) b.requests.push({ id: 'tmp', name: ME().name, pos: d.pos, pref: d.p }); } });
+    call('prefRequest', { pos: d.pos, pref: d.p }, { local: (b) => { b.requests = (b.requests || []).filter(r => !(r.name === ME().name && r.pos === d.pos && !/^lvl/.test(r.pref))); if (d.p !== cur) b.requests.push({ id: 'tmp', name: ME().name, pos: d.pos, pref: d.p }); } });
     void cur;
   },
   skillEdit(d) {
