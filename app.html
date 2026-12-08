@@ -544,7 +544,13 @@ function call(action, payload, opt) {
   pending++; syncSeq++; document.body.classList.add('busy'); render();
   const run = async () => {
     try {
-      const d = await api(action, payload);
+      let d;
+      try { d = await api(action, payload); }
+      catch (e) {
+        if (!/zaneprázdnený/.test(e.message)) throw e;
+        await new Promise(r => setTimeout(r, 2500));   // server bol zaneprázdnený – skúsime raz znova
+        d = await api(action, payload);
+      }
       if (d && d.boot) { if (pending === 1) setBoot(d.boot); else needSync = true; }
       else needSync = true;
       if (d && d.msg) toast(d.msg, d.warn ? 'warn' : 'ok');
@@ -995,7 +1001,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.10.1';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
