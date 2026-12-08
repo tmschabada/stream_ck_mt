@@ -533,6 +533,8 @@ function api(action, payload) {
 // server ju potvrdí na pozadí; pri chybe sa načítajú čerstvé dáta.
 let pending = 0, needSync = false, syncSeq = 0, chain = Promise.resolve();
 function setBoot(b) {
+  const rq = (x) => ((x && x.requests) || []).map(r => r.id).join(',');
+  if (S.boot && rq(S.boot) !== rq(b)) { S.reqHist = null; S.myReqHist = null; }   // žiadosti sa zmenili → história sa načíta znova
   S.boot = b; S.loadedAt = Date.now();
   if (!S.readySent && b && b.me) { S.readySent = true; try { window.top.postMessage({ stream: 'ready' }, '*'); } catch (e) { /* nevadí */ } tokToWrap(S.token); }
   try { ls.set('st_boot', JSON.stringify(b)); } catch (e) { /* plné úložisko – nevadí */ }
@@ -965,6 +967,7 @@ function vJa() {
   h.push(vJaExtra());
   h.push(vJaNotif());
   h.push(vJaPrefs());
+  h.push(vJaReqs());
   h.push(vJaReport());
   h.push('<div class="xs dim" style="text-align:center;padding:6px 0 2px">Stream tím · v' + APP_VERSION + '</div>');
 
@@ -978,7 +981,7 @@ function vJa() {
 // ---------- TÍM ----------
 function vTim() {
   const h = [], views = [['ludia', 'Ľudia']];
-  if (isAdmin()) views.push(['zrucnosti', 'Zručnosti' + ((B().requests || []).length ? ' •' : '')]);
+  if (isAdmin()) { const n = (B().requests || []).length; views.push(['ziadosti', 'Žiadosti' + (n ? ' ' + n : '')], ['zrucnosti', 'Zručnosti']); }
   if (isAdmin()) views.push(['statistiky', 'Štatistiky']);
   views.push(['nemozem', 'Kto nemôže'], ['navody', 'Návody'], ['technika', 'Technika']);
   if (isAdmin()) views.push(['emaily', 'Nastavenia']);
@@ -990,10 +993,11 @@ function vTim() {
   h.push('<div class="between"><h1>Tím</h1>' + btn + '</div>');
   h.push(chipRow(views, v, 'timView', true));
   const nreq = isAdmin() ? (B().requests || []).length : 0;
-  if (nreq && v !== 'zrucnosti') h.push('<button class="seekcard" data-a="timView" data-v="zrucnosti" style="flex-direction:row;align-items:center;gap:10px;text-align:left;width:100%;cursor:pointer"><span style="flex:1;font-size:14px;font-weight:700;color:#FFF7D6">' + nreq + ' ' + (nreq === 1 ? 'žiadosť čaká' : nreq < 5 ? 'žiadosti čakajú' : 'žiadostí čaká') + ' na schválenie</span><span class="small" style="color:#E8D9A0">Zručnosti →</span></button>');
+  if (nreq && v !== 'ziadosti') h.push('<button class="seekcard" data-a="timView" data-v="ziadosti" style="flex-direction:row;align-items:center;gap:10px;text-align:left;width:100%;cursor:pointer"><span style="flex:1;font-size:14px;font-weight:700;color:#FFF7D6">' + nreq + ' ' + (nreq === 1 ? 'žiadosť čaká' : nreq < 5 ? 'žiadosti čakajú' : 'žiadostí čaká') + ' na schválenie</span><span class="small" style="color:#E8D9A0">Žiadosti →</span></button>');
   if (v === 'nemozem') h.push(vTimAbs());
   else if (v === 'emaily') h.push(vTimMail());
   else if (v === 'zrucnosti') h.push(vTimSkills());
+  else if (v === 'ziadosti') h.push(vTimReqs());
   else if (v === 'navody') h.push(vTimGuides());
   else if (v === 'technika') h.push(vTimTech());
   else if (v === 'statistiky') h.push(vTimStats());
@@ -1001,7 +1005,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.10.1';
+const APP_VERSION = '2.11.0';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
@@ -1200,6 +1204,11 @@ const SHEETS = {
       '<span class="xs dim">Platí pre nové podujatia tohto typu a pre tie, pri ktorých si povinné pozície nemenil.</span>' +
       '<button class="btn full" data-a="typeSave">Uložiť</button>' + (sh.i >= 0 && svcTypes().length > 1 ? '<button class="btn danger full" data-a="typeDel">Zmazať typ</button>' : '') +
       '<button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
+  },
+  reqReject(sh) {
+    return '<div class="stack" style="gap:12px"><h3>Zamietnuť žiadosť</h3><span class="small muted"><b style="color:var(--tx)">' + esc(sh.name) + '</b> · ' + sh.txt + '</span>' +
+      '<label class="fld">Dôvod (nepovinné – člen ho uvidí)<textarea id="rjReason" class="inp" rows="3" maxlength="300" placeholder="napr. Na Strih ťa najprv zaučíme na Bočnej." data-k="rjReason">' + esc(fval('rjReason', '')) + '</textarea></label>' +
+      '<button class="btn danger full" data-a="reqRejectDo">Zamietnuť</button><button class="btn sub full" data-a="closeSheet">Zrušiť</button></div>';
   },
   freeCall(sh) {
     const s = svcOf(sh.date), free = keysOf(s).filter(k => !s.slots[k]);
@@ -1510,13 +1519,56 @@ function chipRow(items, cur, act, scroll) {
 function segRow(items, cur, act) {
   return '<div class="seg" style="grid-template-columns:repeat(' + items.length + ',minmax(0,1fr))">' + items.map(([k, l]) => '<button class="' + (cur === k ? 'on' : '') + '" data-a="' + act + '" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
 }
+function reqTxt(x) {
+  return x.pos === 'limit' ? 'ako často: ' + esc(limTxt.apply(null, parseLimC(x.pref)))
+    : /^lvl/.test(x.pref) ? esc(PK[x.pos].name) + ': ' + (x.pref === 'lvl1' ? '🎓 chce sa zaučiť' : '✓ chce slúžiť samostatne')
+    : PK[x.pos] && PREF[x.pref] ? esc(PK[x.pos].name) + ': ' + PREF[x.pref][0] + ' ' + PREF[x.pref][1] : esc(x.pos + ' ' + x.pref);
+}
+const dtx = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear(); };
+function reqHistRow(x, showName) {
+  const ok = x.status === 'schválené';
+  return '<div class="stack" style="gap:3px;padding:10px 0;border-bottom:1px solid var(--line2)"><div class="row" style="gap:8px;align-items:flex-start"><span style="font-size:13px;flex:1;line-height:1.35">' + (showName ? '<b>' + esc(x.name) + '</b> · ' : '') + reqTxt(x) + '</span>' +
+    '<span class="mono xs" style="flex-shrink:0;color:' + (ok ? '#34D399' : '#F87171') + '">' + (ok ? '✓ schválené' : '✕ zamietnuté') + '</span></div>' +
+    '<span class="xs muted">poslané ' + dtx(x.at) + (x.dat ? ' · rozhodnuté ' + dtx(x.dat) : '') + (x.by ? ' · ' + esc(x.by) : '') + '</span>' +
+    (x.reason ? '<span class="small" style="color:#FCA5A5;line-height:1.4">„' + esc(x.reason) + '“</span>' : '') + '</div>';
+}
+function loadReqHist(mine) {
+  const k = mine ? 'myReqHist' : 'reqHist', lk = k + 'L';
+  if (S[lk]) return;
+  S[lk] = true;
+  api('reqHistory', mine ? { mine: true } : {}).then(d => { S[k] = d.items; }).catch(e => { S[k] = []; toast(e.message, 'err'); }).then(() => { S[lk] = false; render(); });
+}
+function vTimReqs() {
+  const r = B().requests || [], h = [];
+  h.push('<span class="lbl">ČAKAJÚ NA SCHVÁLENIE' + (r.length ? ' · ' + r.length : '') + '</span>');
+  h.push(r.length ? '<div class="card" style="padding:4px 14px">' + r.map(x => '<div class="row" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)"><span class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:13px;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + reqTxt(x) + '</span><span class="xs muted">' + (x.at ? ago(x.at.slice(0, 10)) : '') + '</span></span>' +
+      '<button class="btn xs" style="width:40px;height:40px;padding:0;background:#34D399" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="1" aria-label="Schváliť">✓</button>' +
+      '<button class="btn sub xs" style="width:40px;height:40px;padding:0" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="0" aria-label="Zamietnuť">✕</button></div>').join('') + '</div>'
+    : '<div class="empty">Žiadna žiadosť nečaká.</div>');
+  if (!S.reqHist) loadReqHist(false);
+  h.push('<span class="lbl">HISTÓRIA</span>');
+  h.push(!S.reqHist ? '<div class="empty">Načítavam…</div>' : !S.reqHist.length ? '<div class="empty">Zatiaľ žiadne vybavené žiadosti.</div>'
+    : '<div class="card" style="padding:0 14px">' + S.reqHist.map(x => reqHistRow(x, true)).join('') + '</div>');
+  return '<div class="stack">' + h.join('') + '</div>';
+}
+function vJaReqs() {
+  const me = ME().name, pend = (B().requests || []).filter(r => r.name === me);
+  if (!S.myReqHist) loadReqHist(true);
+  const hist = S.myReqHist || [];
+  if (!pend.length && !hist.length) return '';
+  return '<h2>Moje žiadosti</h2><div class="card" style="padding:0 14px">' +
+    pend.map(x => '<div class="row" style="gap:8px;padding:10px 0;border-bottom:1px solid var(--line2)"><span class="stack" style="gap:2px;flex:1;min-width:0"><span style="font-size:13px;line-height:1.35">' + reqTxt(x) + '</span><span class="xs" style="color:#FDE68A">⏳ čaká na schválenie' + (x.at ? ' · ' + ago(x.at.slice(0, 10)) : '') + '</span></span>' +
+      '<button class="btn sub xs" data-a="reqCancel" data-id="' + esc(x.id) + '">Zrušiť</button></div>').join('') +
+    hist.map(x => reqHistRow(x, false)).join('') + '</div>';
+}
 function reqCard() {
   const r = B().requests || [];
   if (!isAdmin() || !r.length) return '';
   return '<div class="reqcard"><span style="font-size:12px;font-weight:800;letter-spacing:.1em;color:#FDE68A">ŽIADOSTI ČLENOV</span>' +
-    r.map(x => '<div class="row" style="gap:8px"><span style="font-size:13px;flex:1;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + (x.pos === 'limit' ? 'ako často: ' + esc(limTxt.apply(null, parseLimC(x.pref))) : /^lvl/.test(x.pref) ? esc(PK[x.pos].name) + ': ' + (x.pref === 'lvl1' ? '🎓 chce sa zaučiť' : '✓ chce slúžiť samostatne') : esc(PK[x.pos].name) + ': ' + PREF[x.pref][0] + ' ' + PREF[x.pref][1]) + '</span>' +
+    r.map(x => '<div class="row" style="gap:8px"><span style="font-size:13px;flex:1;line-height:1.35"><b>' + esc(x.name) + '</b> · ' + reqTxt(x) + '</span>' +
       '<button class="btn xs" style="width:36px;height:36px;padding:0;background:#34D399" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="1" aria-label="Schváliť">✓</button>' +
-      '<button class="btn sub xs" style="width:36px;height:36px;padding:0" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="0" aria-label="Zamietnuť">✕</button></div>').join('') + '</div>';
+      '<button class="btn sub xs" style="width:36px;height:36px;padding:0" data-a="reqDecide" data-id="' + esc(x.id) + '" data-ok="0" aria-label="Zamietnuť">✕</button></div>').join('') +
+    '<button class="link xs" style="align-self:flex-start;color:#E8D9A0" data-a="goReqs">História žiadostí →</button></div>';
 }
 
 // ---------- nástenka – karty navyše ----------
@@ -1740,7 +1792,6 @@ function vNapady() {
 // ---------- TÍM – nové pohľady ----------
 function vTimSkills() {
   const team = B().team.filter(m => m.active && m.role !== 'Consultant'), sk = B().skills || {}, h = [];
-  h.push(reqCard());
   h.push('<div class="small muted" style="line-height:1.45">Ťukni na človeka a nastav úroveň a preferenciu pri každej pozícii. Generátor berie len <b style="color:#38BDF8">S</b> a <b style="color:#34D399">Z</b>. Vidia len admini.</div>');
   h.push('<div class="card" style="padding:10px 10px 6px"><div class="mx" style="padding-bottom:6px;border-bottom:1px solid var(--line)"><span></span>' + POS.map(p => '<span class="mono" style="font-size:10px;font-weight:700;color:#8B9AB0;text-align:center">' + p.short.slice(0, 6).toUpperCase() + '</span>').join('') + '</div>' +
     team.map(m => { const s = sk[m.name]; if (!s) return ''; return '<div class="mx" style="padding:5px 0;border-bottom:1px solid #121A26"><button data-a="skillEdit" data-n="' + esc(m.name) + '" style="border:none;background:transparent;text-align:left;padding:0;min-width:0" class="stack"><span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</span><span class="xs dim">' + (s.max ? 'max ' + s.max + '/' + (s.weeks || 4) + ' týž.' : '') + (s.both === false ? (s.max ? ' · ' : '') + '1 polovica' : '') + '</span></button>' +
@@ -1910,9 +1961,14 @@ Object.assign(A, {
   copy(d) { copyText(d.src); },
   fnum(d) { S.f[d.k] = +d.v; render(); },
 
+  goReqs() { S.timView = 'ziadosti'; A.tab({ t: 'tim' }); },
+  reqCancel(d) { S.myReqHist = null; call('requestCancel', { id: d.id }, { local: (b) => { b.requests = (b.requests || []).filter(x => x.id !== d.id); } }); },
+  reqRejectDo() { const id = S.sheet.id, reason = fval('rjReason', ''); clearF('rj'); A.reqDecide({ id, ok: '0', reason, sure: 1 }); },
   reqDecide(d) {
     const ok = d.ok === '1';
-    call('requestDecide', { id: d.id, ok }, { local: (b) => { const r = b.requests.find(x => x.id === d.id); b.requests = b.requests.filter(x => x.id !== d.id); if (ok && r && b.skills && b.skills[r.name]) { if (r.pos === 'limit') { const l = parseLimC(r.pref); b.skills[r.name].max = l[0]; b.skills[r.name].weeks = l[1]; } else if (/^lvl/.test(r.pref)) b.skills[r.name][r.pos].lvl = Math.max(b.skills[r.name][r.pos].lvl, +r.pref.slice(3)); else b.skills[r.name][r.pos].pref = r.pref; } } });
+    if (!ok && !d.sure) { clearF('rj'); const r = (B().requests || []).find(x => x.id === d.id); return openSheet('reqReject', { id: d.id, name: r ? r.name : '', txt: r ? reqTxt(r) : '' }); }
+    S.reqHist = null; S.myReqHist = null;
+    call('requestDecide', { id: d.id, ok, reason: d.reason || '' }, { local: (b) => { const r = b.requests.find(x => x.id === d.id); b.requests = b.requests.filter(x => x.id !== d.id); if (ok && r && b.skills && b.skills[r.name]) { if (r.pos === 'limit') { const l = parseLimC(r.pref); b.skills[r.name].max = l[0]; b.skills[r.name].weeks = l[1]; } else if (/^lvl/.test(r.pref)) b.skills[r.name][r.pos].lvl = Math.max(b.skills[r.name][r.pos].lvl, +r.pref.slice(3)); else b.skills[r.name][r.pos].pref = r.pref; } } });
   },
   lvlReq(d) {
     const n = +d.l, p = PK[d.pos];
