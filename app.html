@@ -145,6 +145,7 @@ input[type=date].inp,input[type=time].inp{font-family:var(--mono);font-size:14px
 .person{height:30px;padding:0 12px;border-radius:999px;background:#162232;border:1px solid #243042;color:var(--tx);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .person.me{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:700}
 button.person{cursor:pointer}
+.stale{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#2A2410;border:1px solid #5C4A12;color:#FDE68A;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.35;margin-bottom:12px}
 .pclr{width:30px;height:30px;border-radius:999px;border:1px solid #3A2430;background:#1E1218;color:#F87171;font-size:17px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;margin-left:-4px}
 .signup{height:34px;padding:0 12px;border-radius:10px;border:1px dashed #2D6A8F;background:transparent;color:var(--acc2);font-size:13px;font-weight:600;white-space:nowrap}
 .signup.reqm{border-color:var(--red);background:#2A1114;color:#FCA5A5}
@@ -517,7 +518,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyWHnqwqWDqyBwbMVyAWOt3
 const HAS_GAS = !!(window.google && google.script && google.script.run);
 function api(action, payload) {
   if (!HAS_GAS) {
-    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({ t: S.token, a: action, p: payload || {} }) })
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), action === 'bootstrap' ? 30000 : 60000) : 0;
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({ t: S.token, a: action, p: payload || {} }), signal: ctl ? ctl.signal : undefined })
+      .finally(() => clearTimeout(tm))
       .catch(() => { throw new Error('Spojenie zlyhalo. Skontroluj internet a skús znova.'); })
       .then(r => r.text())
       .then(t => { let o; try { o = JSON.parse(t); } catch (e) { throw new Error('Neplatná odpoveď servera.'); } if (!o.ok) throw new Error(o.error); return o.data; });
@@ -572,16 +575,35 @@ function call(action, payload, opt) {
   chain = p.catch(() => {});
   return p;
 }
+// Dnešný dátum v telefóne (yyyy-mm-dd) – na kontrolu, či nezobrazujeme staré dáta.
+const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+let loadTry = 0, loadRetryT = 0;
 async function load(silent) {
   const seq = syncSeq;
+  S.loading = true;
   try {
     const b = await api('bootstrap');
     if (!pending && seq === syncSeq) setBoot(b);   // medzitým nová zmena → počkáme na ďalšie načítanie
+    S.loadErr = null; loadTry = 0;
   } catch (e) {
     if (e.message === 'AUTH') forget();
-    else if (!silent) toast(e.message, 'err');
+    else {
+      S.loadErr = e.name === 'AbortError' ? 'Server neodpovedá.' : e.message;
+      if (!silent) toast(S.loadErr, 'err');
+      // na pozadí skúsime znova: o 3 s, 10 s, 30 s
+      clearTimeout(loadRetryT);
+      if (loadTry < 3) loadRetryT = setTimeout(() => load(true), [3000, 10000, 30000][loadTry++]);
+    }
   }
+  S.loading = false;
   render();
+}
+function vStale() {
+  const b = S.boot; if (!b) return '';
+  const old = b.today && b.today < localToday();
+  if (!old && !S.loadErr) return '';
+  return '<div class="stale" role="status"><span>' + (S.loading ? 'Načítavam aktuálne dáta…' : old ? 'Zobrazujem staré dáta (z ' + ddy(b.today) + ') – nové sa nepodarilo načítať.' : 'Nepodarilo sa načítať nové dáta.') + '</span>' +
+    (S.loading ? '' : '<button class="btn xs" data-a="reload">Skúsiť znova</button>') + '</div>';
 }
 function forget() { tokToWrap(''); S.token = null; S.boot = null; ls.set('st_token', null); ls.set('st_boot', null); S.login.step = 'email'; S.sheet = null; }
 
@@ -618,7 +640,7 @@ function render() {
   const focus = document.activeElement && document.activeElement.id;
   if (!S.token) app.innerHTML = vLogin();
   else if (!S.boot) app.innerHTML = '<div class="loading"><img src="' + LOGO + '" alt=""><span>Načítavam…</span></div>';
-  else app.innerHTML = '<div class="shell">' + vHeader() + '<main>' + vTab() + '</main></div>' + vNav() + vSheet();
+  else app.innerHTML = '<div class="shell">' + vHeader() + '<main>' + vStale() + vTab() + '</main></div>' + vNav() + vSheet();
   const strip2 = document.querySelector('.dates');
   if (strip2) {
     if (sl != null) strip2.scrollLeft = sl;
@@ -1005,7 +1027,7 @@ function vTim() {
   return '<div class="stack">' + h.join('') + '</div>';
 }
 
-const APP_VERSION = '2.11.0';
+const APP_VERSION = '2.11.1';
 function vTimPeople() {
   const team = B().team.slice().sort((a, b) => (b.active - a.active) || (a.role === 'Admin' ? -1 : 0) - (b.role === 'Admin' ? -1 : 0) || a.name.localeCompare(b.name, 'sk'));
   const h = [];
@@ -1961,6 +1983,7 @@ Object.assign(A, {
   copy(d) { copyText(d.src); },
   fnum(d) { S.f[d.k] = +d.v; render(); },
 
+  reload() { loadTry = 0; S.loadErr = null; load(false); render(); },
   goReqs() { S.timView = 'ziadosti'; A.tab({ t: 'tim' }); },
   reqCancel(d) { S.myReqHist = null; call('requestCancel', { id: d.id }, { local: (b) => { b.requests = (b.requests || []).filter(x => x.id !== d.id); } }); },
   reqRejectDo() { const id = S.sheet.id, reason = fval('rjReason', ''); clearF('rj'); A.reqDecide({ id, ok: '0', reason, sure: 1 }); },
@@ -2357,8 +2380,11 @@ function codeInput(t) {
   if (code.length === 6) A.verify();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && S.token && S.boot && !pending && Date.now() - S.loadedAt > 30000 && !S.sheet) load(true);
+  if (document.visibilityState !== 'visible' || !S.token || !S.boot || pending) return;
+  const old = S.boot.today && S.boot.today < localToday();   // nový deň → načítať vždy, aj keď je otvorené okno
+  if (old || (Date.now() - S.loadedAt > 30000 && !S.sheet)) { loadTry = 0; load(true); }
 });
+window.addEventListener('online', () => { if (S.token && S.boot && !pending) { loadTry = 0; load(true); } });
 
 // štart
 // štart: hneď ukáž posledné známe dáta, čerstvé sa načítajú na pozadí
